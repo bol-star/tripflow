@@ -561,11 +561,11 @@
             <option value="distance">가까운 순</option>
           </select>
           <select id="nearby-radius-select" class="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="1500">반경 1.5km</option>
-            <option value="3000">반경 3km</option>
-            <option value="5000" selected>반경 5km</option>
+            <option value="200" selected>반경 200m</option>
+            <option value="500">반경 500m</option>
+            <option value="1000">반경 1km</option>
+            <option value="5000">반경 5km</option>
             <option value="10000">반경 10km</option>
-            <option value="20000">반경 20km</option>
           </select>
           <button id="btn-nearby-api-config" type="button"
             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">
@@ -627,8 +627,8 @@
         </button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        API 키 없이도 <strong>오픈 지도(Overpass·Nominatim·위키백과) + 인기 추천 DB</strong>로 자동 검색됩니다.
-        아래 API 키를 입력하면 국내·해외 실제 장소와 평점·리뷰가 훨씬 더 풍성하게 검색됩니다. (키는 브라우저에만 저장됩니다.)
+        <strong>오픈 지도(Overpass·Nominatim·위키백과) + 인기 추천 DB</strong>와 <strong>Google 장소 검색</strong>은 키 없이 자동으로 쓰입니다.
+        카카오 키를 넣으면 국내 장소가 훨씬 더 풍성하게 검색됩니다. (카카오 키는 이 브라우저에만 저장됩니다.)
       </p>
       <div class="space-y-3">
         <div>
@@ -638,12 +638,12 @@
           </label>
           <input id="input-kakao-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Kakao Developers REST API 키" />
         </div>
-        <div>
-          <label for="input-gplaces-key" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
-            <span>Google Places API 키 (국내·해외 평점 포함)</span>
-            <span id="badge-gplaces-status" class="text-[10px] font-bold text-slate-400">미설정</span>
-          </label>
-          <input id="input-gplaces-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="AIza..." />
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>Google 장소 검색 (국내·해외 평점 포함)</span>
+            <span id="badge-gplaces-status" class="text-[10px] font-bold text-slate-400">확인 중</span>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">키 입력 없이 공용 서버로 연결돼요. 가족·친구 누가 어느 기기에서 검색하든 호출 수를 한곳에서 세고, 한 달 <strong>1,000회</strong>가 넘으면 Google 없이 검색합니다.</p>
           <p id="gplaces-usage" class="mt-1 text-[10px] text-slate-500"></p>
         </div>
       </div>
@@ -1449,7 +1449,7 @@
         mapStyle: "google-street",
         nearbyCtx: null, // { mode: 'stop' | 'segment' | 'day', dayNumber, insertIndex, title, lat, lng, lat2, lng2 }
         nearbyCategory: '맛집',
-        nearbyRadius: 5000,
+        nearbyRadius: 200,
         nearbySort: 'score',
         apiKeys: loadApiKeys()
       };
@@ -1494,12 +1494,14 @@
           const raw = localStorage.getItem(API_KEYS_STORAGE);
           if (raw) {
             const p = JSON.parse(raw);
-            return { kakao: p.kakao || '', gplaces: p.gplaces || '' };
+            // Google now goes through the shared server; drop any old browser-stored Google key.
+            if (p && p.gplaces) localStorage.setItem(API_KEYS_STORAGE, JSON.stringify({ kakao: p.kakao || '' }));
+            return { kakao: p.kakao || '' };
           }
         } catch (e) {
           // Ignore
         }
-        return { kakao: '', gplaces: '' };
+        return { kakao: '' };
       }
 
       function saveApiKeys(keys) {
@@ -1512,7 +1514,9 @@
 
       function updateApiStatusBadges() {
         const hasKakao = Boolean(state.apiKeys && state.apiKeys.kakao);
-        const hasGoogle = Boolean(state.apiKeys && state.apiKeys.gplaces);
+        const googleLimited = Boolean(googleUsage && googleUsage.used >= googleUsage.limit);
+        const googleNoKey = Boolean(googleUsage && googleUsage.keyConfigured === false);
+        const hasGoogle = Boolean(GOOGLE_PROXY_URL) && !googleNoKey && !googleLimited;
         const anyKey = hasKakao || hasGoogle;
 
         const dot = document.getElementById('header-api-dot');
@@ -1533,8 +1537,12 @@
         }
         const gBadge = document.getElementById('badge-gplaces-status');
         if (gBadge) {
-          gBadge.textContent = hasGoogle ? '연결됨' : '미설정';
-          gBadge.className = hasGoogle ? 'text-[10px] font-bold text-emerald-600' : 'text-[10px] font-bold text-slate-400';
+          let text = '연결됨', cls = 'text-[10px] font-bold text-emerald-600';
+          if (!GOOGLE_PROXY_URL) { text = '미설정'; cls = 'text-[10px] font-bold text-slate-400'; }
+          else if (googleNoKey) { text = '서버 키 없음'; cls = 'text-[10px] font-bold text-amber-600'; }
+          else if (googleLimited) { text = '이번 달 한도 도달'; cls = 'text-[10px] font-bold text-amber-600'; }
+          gBadge.textContent = text;
+          gBadge.className = cls;
         }
       }
 
@@ -2353,15 +2361,27 @@
           if (pt.lng < minLng) minLng = pt.lng;
           if (pt.lng > maxLng) maxLng = pt.lng;
         });
-        const latPad = Math.max(0.015, radiusMeters / 111000);
+        const latPad = radiusMeters / 111000;
         const midLat = (minLat + maxLat) / 2;
-        const lngPad = Math.max(0.018, radiusMeters / (111000 * Math.max(0.2, Math.cos(midLat * Math.PI / 180))));
+        const lngPad = radiusMeters / (111000 * Math.max(0.2, Math.cos(midLat * Math.PI / 180)));
         return {
           south: minLat - latPad,
           north: maxLat + latPad,
           west: minLng - lngPad,
           east: maxLng + lngPad
         };
+      }
+
+      const NEARBY_RADIUS_STEPS = [200, 500, 1000, 5000, 10000];
+      function formatRadius(m) {
+        return m >= 1000 ? `${m / 1000}km` : `${m}m`;
+      }
+      function mapZoomForRadius(m) {
+        if (m <= 200) return 17;
+        if (m <= 500) return 16;
+        if (m <= 1000) return 15;
+        if (m <= 5000) return 13;
+        return 12;
       }
 
       function formatDistance(km) {
@@ -2393,35 +2413,75 @@
         nearbyCache.set(key, { t: Date.now(), v: value });
         if (nearbyCache.size > 300) nearbyCache.delete(nearbyCache.keys().next().value);
       }
-      function ptKey(pt) { return `${Number(pt.lat).toFixed(3)},${Number(pt.lng).toFixed(3)}`; }
+      function ptKey(pt) { return `${Number(pt.lat).toFixed(4)},${Number(pt.lng).toFixed(4)}`; }
 
-      // Google Places daily cap: keeps usage inside the free monthly tier (Nearby Search Enterprise: 1,000/month).
-      const GOOGLE_DAILY_LIMIT = 30;
-      const GOOGLE_USAGE_STORAGE = 'tripflow_google_usage_v1';
-      function localDateKey() {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
-      function getGoogleUsageToday() {
-        try {
-          const u = JSON.parse(localStorage.getItem(GOOGLE_USAGE_STORAGE) || 'null');
-          if (u && u.date === localDateKey()) return Number(u.count) || 0;
-        } catch (e) { /* ignore */ }
-        return 0;
-      }
-      function tryConsumeGoogleCall() {
-        const used = getGoogleUsageToday();
-        if (used >= GOOGLE_DAILY_LIMIT) return false;
-        try { localStorage.setItem(GOOGLE_USAGE_STORAGE, JSON.stringify({ date: localDateKey(), count: used + 1 })); } catch (e) { /* ignore */ }
+      // Google Places goes through one shared server (Google Apps Script, see google-proxy.gs).
+      // It holds the Google key and counts every call from every person, browser and device
+      // in one place. After GOOGLE_MONTHLY_LIMIT calls in a month it stops calling Google and
+      // the app searches without Google. The browser never calls Google directly.
+      const GOOGLE_PROXY_URL = 'https://script.google.com/macros/s/AKfycbxK9x1mn8EHyOp1ym1GC7-MDuer9JjuN4q6czmbdo16g4XDwB-MIz5z_TQWyc4Iys4u/exec';
+      const GOOGLE_MONTHLY_LIMIT = 1000;
+      let googleUsage = null; // { used, limit, keyConfigured } as last reported by the server
+      let googleUsageError = false;
+
+      function noteGoogleUsage(data) {
+        if (!data || !Number.isFinite(Number(data.used))) return;
+        googleUsage = Object.assign({}, googleUsage, {
+          used: Number(data.used),
+          limit: Number(data.limit) || GOOGLE_MONTHLY_LIMIT
+        });
+        if (typeof data.keyConfigured === 'boolean') googleUsage.keyConfigured = data.keyConfigured;
+        else if (data.error === 'not_configured') googleUsage.keyConfigured = false;
+        else if (data.ok && Array.isArray(data.places)) googleUsage.keyConfigured = true;
+        googleUsageError = false;
         updateGoogleUsageLabel();
-        return true;
+        updateApiStatusBadges();
       }
+
+      async function refreshGoogleUsage() {
+        if (!GOOGLE_PROXY_URL) { updateGoogleUsageLabel(); return; }
+        try {
+          const res = await fetch(`${GOOGLE_PROXY_URL}?action=usage`);
+          noteGoogleUsage(await res.json());
+        } catch (e) {
+          googleUsageError = true;
+          updateGoogleUsageLabel();
+        }
+      }
+
       function updateGoogleUsageLabel() {
         const el = document.getElementById('gplaces-usage');
         if (!el) return;
-        const used = getGoogleUsageToday();
-        el.textContent = `오늘 Google 검색 ${used}/${GOOGLE_DAILY_LIMIT}회 사용 · 무료 한도를 넘지 않도록 하루 ${GOOGLE_DAILY_LIMIT}회까지만 호출합니다.`;
-        el.className = used >= GOOGLE_DAILY_LIMIT ? 'mt-1 text-[10px] font-semibold text-amber-700' : 'mt-1 text-[10px] text-slate-500';
+        let text, warn = false;
+        if (!GOOGLE_PROXY_URL) {
+          text = 'Google 공용 서버가 아직 연결되지 않았어요.';
+          warn = true;
+        } else if (googleUsageError && !googleUsage) {
+          text = '사용량을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
+          warn = true;
+        } else if (!googleUsage) {
+          text = '이번 달 사용량을 확인하는 중...';
+        } else if (googleUsage.keyConfigured === false) {
+          text = '공용 서버에 Google 키가 아직 저장되지 않았어요.';
+          warn = true;
+        } else {
+          const { used, limit } = googleUsage;
+          text = `이번 달 Google 검색 ${used.toLocaleString()} / ${limit.toLocaleString()}회 사용 (모든 사람·기기 합산)`;
+          if (used >= limit) {
+            text += ' · 한도에 도달해 다음 달 1일 오후(한국 시간)까지 Google 없이 검색해요.';
+            warn = true;
+          }
+        }
+        el.textContent = text;
+        el.className = warn ? 'mt-1 text-[10px] font-semibold text-amber-700' : 'mt-1 text-[10px] text-slate-500';
+      }
+
+      function describeGoogleProxyError(data) {
+        if (!data) return '응답 없음';
+        if (data.error === 'not_configured') return '공용 서버에 Google 키가 아직 없어요';
+        if (data.status === 403) return 'Google 키 권한 오류(403)';
+        if (data.status) return `HTTP ${data.status}`;
+        return String(data.error || '알 수 없는 오류').slice(0, 80);
       }
 
       // Name matching for de-duplication across sources.
@@ -2460,7 +2520,7 @@
           s += Math.min(2, Math.log10(n + 1) * 0.6);
         }
         if (Number.isFinite(it.kakaoRank)) s += Math.max(0, (15 - it.kakaoRank) / 15) * 1.2;
-        s -= Math.min(3, (it.distKm / Math.max(0.5, radiusKm)) * 2);
+        s -= Math.min(3, (it.distKm / Math.max(0.1, radiusKm)) * 2);
         return s;
       }
 
@@ -2580,7 +2640,7 @@
       async function fetchWikipediaNearby(points, radiusMeters, signal) {
         const pts = samplePointsEvenly(points, 3);
         if (pts.length === 0) return [];
-        const gsRadius = Math.min(10000, Math.max(2000, radiusMeters));
+        const gsRadius = Math.min(10000, Math.max(100, Math.round(radiusMeters)));
         const lists = await Promise.all(pts.map(async pt => {
           const cacheKey = `wk|${ptKey(pt)}|${gsRadius}`;
           const cached = cacheGet(cacheKey);
@@ -2614,8 +2674,9 @@
       async function fetchKakaoNearby(category, points, radiusMeters, apiKey, signal) {
         if (!apiKey) return { docs: [], error: null };
         const plan = KAKAO_PLAN[category] || KAKAO_PLAN['맛집'];
-        const rad = Math.min(20000, Math.max(1500, radiusMeters));
-        const samplePts = samplePointsEvenly(points, 4);
+        const rad = Math.min(20000, Math.max(100, Math.round(radiusMeters)));
+        // Small radius covers little ground per point, so search at more stops along the route.
+        const samplePts = samplePointsEvenly(points, rad <= 1000 ? 6 : 4);
         const allDocs = [];
         let firstError = null;
 
@@ -2672,18 +2733,12 @@
         return { docs: allDocs, error: allDocs.length > 0 ? null : firstError };
       }
 
-      async function fetchGooglePlacesNearby(category, points, radiusMeters, apiKey, signal) {
-        if (!apiKey) return { places: [], error: null };
-        const typeMap = {
-          '맛집': ['restaurant'],
-          '카페': ['cafe', 'bakery'],
-          '관광': ['tourist_attraction', 'museum', 'park'],
-          '쇼핑': ['shopping_mall', 'department_store', 'market', 'gift_shop'],
-          '숙소': ['hotel', 'lodging']
-        };
-        const includedTypes = typeMap[category] || ['restaurant'];
+      // Google Places via the shared server. The server picks the place types and fields,
+      // counts the call, and answers limited:true once the month's calls are used up.
+      async function fetchGooglePlacesNearby(category, points, radiusMeters, signal) {
+        if (!GOOGLE_PROXY_URL) return { places: [], error: null, limited: false };
         const samplePts = samplePointsEvenly(points, 2);
-        const radius = Math.min(50000, Math.max(1500, radiusMeters));
+        const radius = Math.min(10000, Math.max(100, Math.round(radiusMeters)));
         const allPlaces = [];
         let firstError = null;
         let limited = false;
@@ -2693,39 +2748,24 @@
           const cacheKey = `gp|${category}|${ptKey(pt)}|${radius}`;
           const cached = cacheGet(cacheKey);
           if (cached) { allPlaces.push(...cached); return; }
-          if (!tryConsumeGoogleCall()) { limited = true; return; }
+          const url = `${GOOGLE_PROXY_URL}?action=nearby&cat=${encodeURIComponent(category)}` +
+            `&lat=${Number(pt.lat).toFixed(6)}&lng=${Number(pt.lng).toFixed(6)}&radius=${radius}`;
           try {
-            const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Goog-Api-Key': apiKey,
-                'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.primaryTypeDisplayName,places.googleMapsUri'
-              },
-              body: JSON.stringify({
-                includedTypes,
-                maxResultCount: 15,
-                languageCode: 'ko',
-                locationRestriction: {
-                  circle: {
-                    center: { latitude: pt.lat, longitude: pt.lng },
-                    radius
-                  }
-                }
-              }),
-              signal
-            });
-            if (res.ok) {
-              const data = await res.json();
-              const places = (data && Array.isArray(data.places)) ? data.places : [];
+            const res = await fetch(url, { signal });
+            const data = await res.json();
+            noteGoogleUsage(data);
+            if (data && data.ok) {
+              const places = Array.isArray(data.places) ? data.places : [];
               cacheSet(cacheKey, places);
               allPlaces.push(...places);
+            } else if (data && data.limited) {
+              limited = true;
             } else if (!firstError) {
-              firstError = `HTTP ${res.status}`;
+              firstError = describeGoogleProxyError(data);
             }
           } catch (err) {
             if (signal && signal.aborted) return;
-            if (!firstError) firstError = '네트워크/CORS 오류';
+            if (!firstError) firstError = '공용 서버 연결 실패';
           }
         }));
         return { places: allPlaces, error: allPlaces.length > 0 ? null : firstError, limited };
@@ -2733,16 +2773,8 @@
 
       async function testApiConnections() {
         const kakaoKey = document.getElementById('input-kakao-key').value.trim();
-        const gKey = document.getElementById('input-gplaces-key').value.trim();
         const box = document.getElementById('api-test-result');
         const btn = document.getElementById('btn-test-api-keys');
-
-        if (!kakaoKey && !gKey) {
-          box.className = 'rounded-xl p-3 text-xs leading-relaxed border bg-amber-50 border-amber-200 text-amber-800';
-          box.textContent = '테스트할 API 키를 먼저 입력해 주세요.';
-          box.classList.remove('hidden');
-          return;
-        }
 
         btn.disabled = true;
         btn.textContent = '테스트 중...';
@@ -2782,34 +2814,33 @@
           }
         }
 
-        if (gKey && !tryConsumeGoogleCall()) {
-          lines.push(`⚠️ 오늘 Google 검색 한도(${GOOGLE_DAILY_LIMIT}회)를 모두 사용해 Google 테스트는 건너뛰었어요. 내일 다시 시도해 주세요.`);
-        } else if (gKey) {
+        if (!kakaoKey) {
+          lines.push('ℹ️ 카카오 키가 없어 카카오 테스트는 건너뛰었어요.');
+        }
+
+        if (!GOOGLE_PROXY_URL) {
+          allOk = false;
+          lines.push('⚠️ Google 공용 서버 주소가 아직 설정되지 않았어요.');
+        } else {
           try {
-            const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Goog-Api-Key': gKey,
-                'X-Goog-FieldMask': 'places.displayName'
-              },
-              body: JSON.stringify({
-                includedTypes: ['restaurant'],
-                maxResultCount: 3,
-                languageCode: 'ko',
-                locationRestriction: { circle: { center: { latitude: 33.5097, longitude: 126.5219 }, radius: 2000 } }
-              })
-            });
-            if (res.ok) {
-              const data = await res.json();
-              lines.push(`✅ Google Places API 정상 연결됨 (테스트 검색 ${(data.places || []).length}건 응답)`);
+            const res = await fetch(`${GOOGLE_PROXY_URL}?action=test`);
+            const data = await res.json();
+            noteGoogleUsage(data);
+            const usageText = Number.isFinite(Number(data.used)) ? ` · 이번 달 ${Number(data.used).toLocaleString()}/${(Number(data.limit) || GOOGLE_MONTHLY_LIMIT).toLocaleString()}회` : '';
+            if (data.ok) {
+              lines.push(`✅ Google 장소 검색 정상 연결됨 (테스트 검색 ${(data.places || []).length}건 응답${usageText}, 테스트도 1회로 셉니다)`);
+            } else if (data.limited) {
+              lines.push(`⚠️ 이번 달 Google 검색 한도(${(Number(data.limit) || GOOGLE_MONTHLY_LIMIT).toLocaleString()}회)를 다 써서 테스트는 건너뛰었어요. 지금은 Google 없이 검색해요.`);
+            } else if (data.error === 'not_configured') {
+              allOk = false;
+              lines.push('❌ 공용 서버에 Google 키가 아직 저장되지 않았어요. Apps Script [프로젝트 설정 > 스크립트 속성]에 GOOGLE_PLACES_KEY를 넣어 주세요.');
             } else {
               allOk = false;
-              lines.push(`❌ Google Places API 오류 (HTTP ${res.status}): Places API (New) 사용 설정과 키 제한(웹사이트 https://bol-star.github.io/*, API Places API (New))을 확인해 주세요.`);
+              lines.push(`❌ Google 장소 검색 오류 (${describeGoogleProxyError(data)}): 서버 키의 API 제한이 Places API (New)인지 확인해 주세요.`);
             }
           } catch (err) {
             allOk = false;
-            lines.push('⚠️ Google Places API 네트워크/CORS 오류가 발생했습니다.');
+            lines.push('⚠️ Google 공용 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
           }
         }
 
@@ -2883,13 +2914,15 @@
         const signal = nearbyAbortController.signal;
 
         const cat = state.nearbyCategory;
-        const radiusMeters = Number(state.nearbyRadius) || 5000;
+        const radiusMeters = Number(state.nearbyRadius) || NEARBY_RADIUS_STEPS[0];
         const radiusKm = radiusMeters / 1000;
+        // Allow a little slack for coordinate rounding, but nothing beyond the chosen radius.
+        const maxDistKm = radiusKm * 1.1;
         const centerPt = ctx.points[Math.floor(ctx.points.length / 2)];
         const bbox = computeSearchBBox(ctx.points, radiusMeters);
 
         document.getElementById('nearby-gmaps-more').href =
-          `https://www.google.com/maps/search/${encodeURIComponent(cat)}/@${centerPt.lat},${centerPt.lng},14z`;
+          `https://www.google.com/maps/search/${encodeURIComponent(cat)}/@${centerPt.lat},${centerPt.lng},${mapZoomForRadius(radiusMeters)}z`;
 
         const statusEl = document.getElementById('nearby-rec-status');
         const listEl = document.getElementById('nearby-rec-list');
@@ -2902,7 +2935,7 @@
             source: 'curated',
             sourceLabel: '인기 추천'
           }))
-          .filter(r => r.distKm <= Math.max(radiusKm * 2, 15))
+          .filter(r => r.distKm <= maxDistKm)
           .sort((a, b) => a.distKm - b.distKm);
 
         statusEl.textContent = `"${ctx.title}" 기준 ${cat} 장소를 통합 검색 중...`;
@@ -2922,7 +2955,7 @@
 
         const [kakaoRes, gPlacesRes, overpassEls, nomItems, wikiItems] = await Promise.all([
           fetchKakaoNearby(cat, ctx.points, radiusMeters, state.apiKeys.kakao, signal),
-          fetchGooglePlacesNearby(cat, ctx.points, radiusMeters, state.apiKeys.gplaces, signal),
+          fetchGooglePlacesNearby(cat, ctx.points, radiusMeters, signal),
           fetchOverpassWithMirror(cat, bbox, signal),
           fetchNominatimNearby(cat, bbox, signal),
           cat === '관광' ? fetchWikipediaNearby(ctx.points, radiusMeters, signal) : Promise.resolve([])
@@ -2937,6 +2970,7 @@
         // Same place = similar name AND within 150 m. Same-name branches far apart stay separate.
         function addUnique(item) {
           if (!item.name || !isValidCoord(item.lat, item.lng)) return;
+          if (!(item.distKm <= maxDistKm)) return;
           const norm = normalizePlaceName(item.name);
           if (!norm) return;
           item._norm = norm;
@@ -3105,16 +3139,17 @@
           ? `<div class="mt-1 text-rose-600 font-semibold">${escapeHtml(apiWarnings.join(' / '))} — 'API 키 연결'에서 [연결 테스트]를 눌러 확인해 보세요.</div>`
           : '';
         if (gPlacesRes.limited) {
-          warnHtml += `<div class="mt-1 text-amber-700 font-semibold">오늘 Google 검색 한도(${GOOGLE_DAILY_LIMIT}회)를 다 써서 새 Google 검색은 내일부터 다시 합니다. 지금은 카카오·오픈맵 결과 위주로 보여드려요.</div>`;
+          warnHtml += `<div class="mt-1 text-amber-700 font-semibold">이번 달 Google 검색 한도(${GOOGLE_MONTHLY_LIMIT.toLocaleString()}회, 모든 기기 합산)를 다 써서 Google 없이 검색했어요. 다음 달 1일 오후(한국 시간)부터 다시 Google 결과가 나와요.</div>`;
         }
 
         if (finalItems.length === 0) {
-          statusEl.innerHTML = `<div>반경 ${radiusKm}km 내에서 ${escapeHtml(cat)} 검색 결과가 없습니다.</div>${warnHtml}`;
+          const nextRadius = NEARBY_RADIUS_STEPS.find(r => r > radiusMeters);
+          statusEl.innerHTML = `<div>반경 ${formatRadius(radiusMeters)} 안에서 ${escapeHtml(cat)} 검색 결과가 없습니다.</div>${warnHtml}`;
           listEl.innerHTML = `
             <div class="col-span-full bg-white rounded-xl border border-dashed border-slate-300 p-8 text-center space-y-3">
-              <p class="text-sm font-semibold text-slate-700">주변 ${escapeHtml(cat)} 검색 결과가 없습니다.</p>
+              <p class="text-sm font-semibold text-slate-700">반경 ${formatRadius(radiusMeters)} 안에 ${escapeHtml(cat)} 검색 결과가 없습니다.</p>
               <p class="text-xs text-slate-500">반경을 넓혀 다시 검색하거나, 우측 상단의 '구글 지도'에서 주변 장소를 확인해 보세요.</p>
-              ${radiusMeters < 20000 ? `<button type="button" data-expand-radius="true" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">반경 ${radiusMeters < 10000 ? '10km' : '20km'}로 넓혀서 다시 검색</button>` : ''}
+              ${nextRadius ? `<button type="button" data-expand-radius="${nextRadius}" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">반경 ${formatRadius(nextRadius)}로 넓혀서 다시 검색</button>` : ''}
             </div>
           `;
         } else {
@@ -3268,7 +3303,7 @@
           fetchAndRenderNearbyRecommendations();
         });
         document.getElementById('nearby-radius-select').addEventListener('change', function (e) {
-          state.nearbyRadius = Number(e.target.value) || 3000;
+          state.nearbyRadius = Number(e.target.value) || NEARBY_RADIUS_STEPS[0];
           fetchAndRenderNearbyRecommendations();
         });
         document.getElementById('nearby-sort-select').addEventListener('change', function (e) {
@@ -3279,7 +3314,8 @@
         document.getElementById('nearby-rec-list').addEventListener('click', function (e) {
           const expandBtn = e.target.closest('[data-expand-radius]');
           if (expandBtn) {
-            state.nearbyRadius = state.nearbyRadius < 10000 ? 10000 : 20000;
+            const next = Number(expandBtn.getAttribute('data-expand-radius'));
+            state.nearbyRadius = NEARBY_RADIUS_STEPS.includes(next) ? next : NEARBY_RADIUS_STEPS[NEARBY_RADIUS_STEPS.length - 1];
             document.getElementById('nearby-radius-select').value = String(state.nearbyRadius);
             fetchAndRenderNearbyRecommendations();
             return;
@@ -3776,10 +3812,10 @@
         // External Places API Settings Modal Listeners
         function openApiSettingsModal() {
           document.getElementById('input-kakao-key').value = state.apiKeys.kakao || '';
-          document.getElementById('input-gplaces-key').value = state.apiKeys.gplaces || '';
           document.getElementById('api-test-result').classList.add('hidden');
           updateApiStatusBadges();
           updateGoogleUsageLabel();
+          refreshGoogleUsage();
           document.getElementById('modal-api-settings').classList.remove('hidden');
         }
         // API Settings PIN Lock — the PIN itself is not stored, only its SHA-256 hash
@@ -3923,12 +3959,8 @@
         // via [저장 및 적용] or [키 초기화], so a saved key is never lost by accident.
         function persistTypedApiKeys() {
           const kakao = document.getElementById('input-kakao-key').value.trim();
-          const gplaces = document.getElementById('input-gplaces-key').value.trim();
-          const next = {
-            kakao: kakao || state.apiKeys.kakao || '',
-            gplaces: gplaces || state.apiKeys.gplaces || ''
-          };
-          const changed = next.kakao !== (state.apiKeys.kakao || '') || next.gplaces !== (state.apiKeys.gplaces || '');
+          const next = { kakao: kakao || state.apiKeys.kakao || '' };
+          const changed = next.kakao !== (state.apiKeys.kakao || '');
           if (changed) {
             state.apiKeys = next;
             saveApiKeys(state.apiKeys);
@@ -3957,8 +3989,7 @@
         document.getElementById('btn-close-api-modal').addEventListener('click', closeApiSettingsModal);
         document.getElementById('btn-save-api-keys').addEventListener('click', function () {
           state.apiKeys = {
-            kakao: document.getElementById('input-kakao-key').value.trim(),
-            gplaces: document.getElementById('input-gplaces-key').value.trim()
+            kakao: document.getElementById('input-kakao-key').value.trim()
           };
           saveApiKeys(state.apiKeys);
           updateApiStatusBadges();
@@ -3969,13 +4000,12 @@
           }
         });
         document.getElementById('btn-clear-api-keys').addEventListener('click', function () {
-          openConfirm('API 키 초기화', '저장된 카카오·Google API 키를 모두 지울까요? 지운 키는 다시 입력해야 합니다.', function () {
-            state.apiKeys = { kakao: '', gplaces: '' };
+          openConfirm('API 키 초기화', '이 브라우저에 저장된 카카오 API 키를 지울까요? 지운 키는 다시 입력해야 합니다. (Google 장소 검색은 공용 서버라 영향이 없어요.)', function () {
+            state.apiKeys = { kakao: '' };
             saveApiKeys(state.apiKeys);
             document.getElementById('input-kakao-key').value = '';
-            document.getElementById('input-gplaces-key').value = '';
             updateApiStatusBadges();
-            showToast('API 키가 초기화되었습니다. 기본 오픈 지도 검색을 사용합니다.');
+            showToast('카카오 API 키를 지웠어요.');
             if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
               fetchAndRenderNearbyRecommendations();
             }
@@ -3995,9 +4025,9 @@
       // Initialize
       window.addEventListener('DOMContentLoaded', function () {
         bindEvents();
+        try { localStorage.removeItem('tripflow_google_usage_v1'); } catch (e) { /* old per-browser counter, no longer used */ }
         updateApiStatusBadges();
         renderAll();
-
       });
     })();
   </script>
