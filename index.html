@@ -585,6 +585,31 @@
   </div>
 
 
+  <!-- API Settings PIN Lock Modal -->
+  <div id="modal-api-pin" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <form id="form-api-pin" class="bg-white rounded-2xl max-w-xs w-full p-6 shadow-2xl border border-slate-200 space-y-4" autocomplete="off">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="lock" class="w-5 h-5 text-blue-600"></i>
+          <h3 class="text-base font-bold text-slate-900">API 설정 잠금</h3>
+        </div>
+        <button id="btn-close-api-pin" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" aria-label="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">API 설정을 열려면 비밀번호 4자리를 입력하세요.</p>
+      <input id="input-api-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"
+        aria-label="비밀번호 4자리"
+        class="w-full px-3 py-3 rounded-xl border border-slate-200 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none focus:ring-2 focus:ring-blue-500"
+        placeholder="••••" />
+      <p id="api-pin-error" class="hidden text-xs font-semibold text-rose-600 text-center" role="alert"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="btn-cancel-api-pin" type="button" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">취소</button>
+        <button id="btn-submit-api-pin" type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">확인</button>
+      </div>
+    </form>
+  </div>
+
   <!-- External Places API Key Settings Modal -->
   <div id="modal-api-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -3558,9 +3583,145 @@
           updateApiStatusBadges();
           document.getElementById('modal-api-settings').classList.remove('hidden');
         }
+        // API Settings PIN Lock — the PIN itself is not stored, only its SHA-256 hash
+        const API_PIN_HASH = '8428b6c06c97baf6afe872c270bb5ca0fb32b0522cfcd14710d56747d375f61d';
+        const API_PIN_MAX_TRIES = 5;
+        const API_PIN_LOCK_MS = 30000;
+        const API_PIN_LOCK_STORAGE = 'tripflow_api_pin_lock_v1';
+        let apiPinFails = 0;
+        let apiPinLockTimer = null;
+
+        function sha256Hex(ascii) {
+          const rotr = (v, n) => (v >>> n) | (v << (32 - n));
+          const K = [], H = [];
+          for (let c = 2, n = 0; n < 64; c++) {
+            let prime = true;
+            for (let d = 2; d * d <= c; d++) { if (c % d === 0) { prime = false; break; } }
+            if (!prime) continue;
+            if (n < 8) H[n] = (Math.pow(c, 1 / 2) * 4294967296) | 0;
+            K[n++] = (Math.pow(c, 1 / 3) * 4294967296) | 0;
+          }
+          const bitLen = ascii.length * 8;
+          let msg = ascii + '\x80';
+          while (msg.length % 64 !== 56) msg += '\x00';
+          const words = [];
+          for (let i = 0; i < msg.length; i++) words[i >> 2] |= (msg.charCodeAt(i) & 255) << ((3 - (i % 4)) * 8);
+          words.push((bitLen / 4294967296) | 0, bitLen | 0);
+          let h = H.slice();
+          for (let j = 0; j < words.length; j += 16) {
+            const w = words.slice(j, j + 16);
+            let [a, b, c, d, e, f, g, hh] = h;
+            for (let i = 0; i < 64; i++) {
+              if (i >= 16) {
+                const w15 = w[i - 15], w2 = w[i - 2];
+                w[i] = (w[i - 16] + (rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10))) | 0;
+              }
+              const t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+              const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+              hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+            }
+            h = [a, b, c, d, e, f, g, hh].map((v, i) => (v + h[i]) | 0);
+          }
+          return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+        }
+
+        function getApiPinLockUntil() {
+          try { return Number(sessionStorage.getItem(API_PIN_LOCK_STORAGE)) || 0; } catch (e) { return 0; }
+        }
+        function setApiPinLockUntil(ts) {
+          try { sessionStorage.setItem(API_PIN_LOCK_STORAGE, String(ts)); } catch (e) { /* ignore */ }
+        }
+
+        function showApiPinError(msg) {
+          const el = document.getElementById('api-pin-error');
+          el.textContent = msg;
+          el.classList.toggle('hidden', !msg);
+        }
+
+        function refreshApiPinLockState() {
+          const input = document.getElementById('input-api-pin');
+          const submit = document.getElementById('btn-submit-api-pin');
+          const remain = getApiPinLockUntil() - Date.now();
+          clearTimeout(apiPinLockTimer);
+          if (remain > 0) {
+            input.disabled = true;
+            submit.disabled = true;
+            submit.classList.add('opacity-50', 'cursor-not-allowed');
+            showApiPinError(`비밀번호를 ${API_PIN_MAX_TRIES}번 틀렸어요. ${Math.ceil(remain / 1000)}초 후에 다시 시도하세요.`);
+            apiPinLockTimer = setTimeout(refreshApiPinLockState, 1000);
+            return true;
+          }
+          if (input.disabled || submit.disabled) {
+            input.disabled = false;
+            submit.disabled = false;
+            submit.classList.remove('opacity-50', 'cursor-not-allowed');
+            showApiPinError('');
+            apiPinFails = 0;
+            input.focus();
+          }
+          return false;
+        }
+
+        function requestApiSettingsAccess() {
+          const input = document.getElementById('input-api-pin');
+          input.value = '';
+          showApiPinError('');
+          document.getElementById('modal-api-pin').classList.remove('hidden');
+          if (!refreshApiPinLockState()) setTimeout(() => input.focus(), 30);
+        }
+
+        function closeApiPinModal() {
+          clearTimeout(apiPinLockTimer);
+          document.getElementById('input-api-pin').value = '';
+          document.getElementById('modal-api-pin').classList.add('hidden');
+        }
+
+        function submitApiPin() {
+          if (refreshApiPinLockState()) return;
+          const input = document.getElementById('input-api-pin');
+          const pin = input.value.trim();
+          if (!/^\d{4}$/.test(pin)) {
+            showApiPinError('숫자 4자리를 입력하세요.');
+            input.focus();
+            return;
+          }
+          if (sha256Hex(pin) === API_PIN_HASH) {
+            apiPinFails = 0;
+            closeApiPinModal();
+            openApiSettingsModal();
+            return;
+          }
+          apiPinFails += 1;
+          input.value = '';
+          if (apiPinFails >= API_PIN_MAX_TRIES) {
+            setApiPinLockUntil(Date.now() + API_PIN_LOCK_MS);
+            refreshApiPinLockState();
+            return;
+          }
+          showApiPinError(`비밀번호가 맞지 않아요. (${apiPinFails}/${API_PIN_MAX_TRIES})`);
+          input.focus();
+        }
+
+        document.getElementById('form-api-pin').addEventListener('submit', function (e) {
+          e.preventDefault();
+          submitApiPin();
+        });
+        document.getElementById('input-api-pin').addEventListener('input', function () {
+          this.value = this.value.replace(/\D/g, '').slice(0, 4);
+          if (this.value.length === 4) submitApiPin();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && !document.getElementById('modal-api-pin').classList.contains('hidden')) closeApiPinModal();
+        });
+        document.getElementById('btn-close-api-pin').addEventListener('click', closeApiPinModal);
+        document.getElementById('btn-cancel-api-pin').addEventListener('click', closeApiPinModal);
+        document.getElementById('modal-api-pin').addEventListener('click', function (e) {
+          if (e.target === this) closeApiPinModal();
+        });
+
         document.getElementById('btn-test-api-keys').addEventListener('click', testApiConnections);
-        document.getElementById('btn-open-api-modal').addEventListener('click', openApiSettingsModal);
-        document.getElementById('btn-nearby-api-config').addEventListener('click', openApiSettingsModal);
+        document.getElementById('btn-open-api-modal').addEventListener('click', requestApiSettingsAccess);
+        document.getElementById('btn-nearby-api-config').addEventListener('click', requestApiSettingsAccess);
         document.getElementById('btn-close-api-modal').addEventListener('click', function () {
           document.getElementById('modal-api-settings').classList.add('hidden');
         });
