@@ -556,6 +556,10 @@
       <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
         <div id="nearby-cat-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
         <div class="flex items-center gap-2 shrink-0">
+          <select id="nearby-sort-select" aria-label="정렬 방식" class="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="score">추천순</option>
+            <option value="distance">가까운 순</option>
+          </select>
           <select id="nearby-radius-select" class="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
             <option value="1500">반경 1.5km</option>
             <option value="3000">반경 3km</option>
@@ -640,6 +644,7 @@
             <span id="badge-gplaces-status" class="text-[10px] font-bold text-slate-400">미설정</span>
           </label>
           <input id="input-gplaces-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="AIza..." />
+          <p id="gplaces-usage" class="mt-1 text-[10px] text-slate-500"></p>
         </div>
       </div>
       <div id="api-test-result" class="hidden rounded-xl p-3 text-xs leading-relaxed border"></div>
@@ -1445,6 +1450,7 @@
         nearbyCtx: null, // { mode: 'stop' | 'segment' | 'day', dayNumber, insertIndex, title, lat, lng, lat2, lng2 }
         nearbyCategory: '맛집',
         nearbyRadius: 5000,
+        nearbySort: 'score',
         apiKeys: loadApiKeys()
       };
 
@@ -2364,6 +2370,100 @@
         return `약 ${km.toFixed(1)}km`;
       }
 
+      // Pick up to n points spread evenly along the route (always includes first and last).
+      function samplePointsEvenly(points, n) {
+        if (!Array.isArray(points) || points.length <= n) return (points || []).slice();
+        if (n <= 1) return [points[Math.floor(points.length / 2)]];
+        const out = [];
+        for (let i = 0; i < n; i++) out.push(points[Math.round(i * (points.length - 1) / (n - 1))]);
+        return out;
+      }
+
+      // Short-lived in-memory cache so repeated searches (switching category, reopening) reuse results.
+      // Kept in memory only (not saved to storage) and expires after 30 minutes.
+      const NEARBY_CACHE_TTL_MS = 30 * 60 * 1000;
+      const nearbyCache = new Map();
+      function cacheGet(key) {
+        const hit = nearbyCache.get(key);
+        if (!hit) return undefined;
+        if (Date.now() - hit.t > NEARBY_CACHE_TTL_MS) { nearbyCache.delete(key); return undefined; }
+        return hit.v;
+      }
+      function cacheSet(key, value) {
+        nearbyCache.set(key, { t: Date.now(), v: value });
+        if (nearbyCache.size > 300) nearbyCache.delete(nearbyCache.keys().next().value);
+      }
+      function ptKey(pt) { return `${Number(pt.lat).toFixed(3)},${Number(pt.lng).toFixed(3)}`; }
+
+      // Google Places daily cap: keeps usage inside the free monthly tier (Nearby Search Enterprise: 1,000/month).
+      const GOOGLE_DAILY_LIMIT = 30;
+      const GOOGLE_USAGE_STORAGE = 'tripflow_google_usage_v1';
+      function localDateKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function getGoogleUsageToday() {
+        try {
+          const u = JSON.parse(localStorage.getItem(GOOGLE_USAGE_STORAGE) || 'null');
+          if (u && u.date === localDateKey()) return Number(u.count) || 0;
+        } catch (e) { /* ignore */ }
+        return 0;
+      }
+      function tryConsumeGoogleCall() {
+        const used = getGoogleUsageToday();
+        if (used >= GOOGLE_DAILY_LIMIT) return false;
+        try { localStorage.setItem(GOOGLE_USAGE_STORAGE, JSON.stringify({ date: localDateKey(), count: used + 1 })); } catch (e) { /* ignore */ }
+        updateGoogleUsageLabel();
+        return true;
+      }
+      function updateGoogleUsageLabel() {
+        const el = document.getElementById('gplaces-usage');
+        if (!el) return;
+        const used = getGoogleUsageToday();
+        el.textContent = `오늘 Google 검색 ${used}/${GOOGLE_DAILY_LIMIT}회 사용 · 무료 한도를 넘지 않도록 하루 ${GOOGLE_DAILY_LIMIT}회까지만 호출합니다.`;
+        el.className = used >= GOOGLE_DAILY_LIMIT ? 'mt-1 text-[10px] font-semibold text-amber-700' : 'mt-1 text-[10px] text-slate-500';
+      }
+
+      // Name matching for de-duplication across sources.
+      function normalizePlaceName(name) {
+        return String(name || '').toLowerCase()
+          .replace(/\([^)]*\)|\[[^\]]*\]/g, '')
+          .replace(/[\s·.,'"’`\-_/&]+/g, '')
+          .replace(/(본점|본관)$/g, '');
+      }
+      function nameBigrams(s) {
+        const out = new Set();
+        for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+        return out;
+      }
+      function namesLookAlike(a, b) {
+        if (!a || !b) return false;
+        if (a === b || a.includes(b) || b.includes(a)) return true;
+        const A = nameBigrams(a), B = nameBigrams(b);
+        if (A.size === 0 || B.size === 0) return false;
+        let common = 0;
+        A.forEach(x => { if (B.has(x)) common++; });
+        return (2 * common) / (A.size + B.size) >= 0.6;
+      }
+
+      // Recommendation score: source reliability + agreement across sources + rating/reviews + Kakao relevance − distance.
+      const SOURCE_WEIGHT = { google: 3, curated: 3, kakao: 2.6, wiki: 1.6, overpass: 1, nominatim: 0.6 };
+      const SOURCE_LABEL = { google: 'Google', curated: '인기 추천', kakao: '카카오', wiki: '위키백과', overpass: '오픈맵', nominatim: '오픈맵' };
+      function scoreNearbyItem(it, radiusKm) {
+        const srcs = it.sources && it.sources.length ? it.sources : [it.source];
+        let s = Math.max(...srcs.map(x => SOURCE_WEIGHT[x] || 1));
+        s += (new Set(srcs.map(x => SOURCE_LABEL[x] || x)).size - 1) * 0.8;
+        if (Number.isFinite(it.ratingValue)) {
+          const n = it.ratingCount || 0;
+          const bayes = (it.ratingValue * n + 4.0 * 20) / (n + 20);
+          s += (bayes - 4.0) * 3;
+          s += Math.min(2, Math.log10(n + 1) * 0.6);
+        }
+        if (Number.isFinite(it.kakaoRank)) s += Math.max(0, (15 - it.kakaoRank) / 15) * 1.2;
+        s -= Math.min(3, (it.distKm / Math.max(0.5, radiusKm)) * 2);
+        return s;
+      }
+
       function inferMenusFromOsmTags(tags, category) {
         const c = (tags.cuisine || tags.category_name || '').toLowerCase();
         const amenity = (tags.amenity || '').toLowerCase();
@@ -2403,7 +2503,7 @@
           '맛집': `node["amenity"~"restaurant|fast_food|food_court|pub|bar"]["name"](${b});way["amenity"~"restaurant|fast_food"]["name"](${b});`,
           '카페': `node["amenity"~"cafe|ice_cream"]["name"](${b});node["shop"~"bakery|coffee|pastry|tea"]["name"](${b});way["amenity"="cafe"]["name"](${b});`,
           '관광': `node["tourism"~"attraction|museum|viewpoint|gallery|theme_park"]["name"](${b});way["tourism"~"attraction|museum"]["name"](${b});node["natural"~"beach|peak|cliff"]["name"](${b});node["leisure"~"park|garden"]["name"](${b});`,
-          '쇼핑': `node["shop"~"mall|department_store|gift|supermarket|clothes|souvenir|convenience"]["name"](${b});node["amenity"="marketplace"]["name"](${b});way["shop"~"mall|department_store"]["name"](${b});`,
+          '쇼핑': `node["shop"~"mall|department_store|gift|supermarket|clothes|souvenir"]["name"](${b});node["amenity"="marketplace"]["name"](${b});way["shop"~"mall|department_store"]["name"](${b});`,
           '숙소': `node["tourism"~"hotel|guest_house|hostel|resort|motel|chalet"]["name"](${b});way["tourism"~"hotel|resort|guest_house"]["name"](${b});`
         };
         const body = filters[category] || filters['맛집'];
@@ -2412,6 +2512,15 @@
 
       async function fetchOverpassWithMirror(category, bbox, signal) {
         const query = buildOverpassBBoxQuery(category, bbox);
+        const cacheKey = 'ov|' + query;
+        const cached = cacheGet(cacheKey);
+        if (cached) return cached;
+        const result = await fetchOverpassUncached(query, signal);
+        if (result.length > 0) cacheSet(cacheKey, result);
+        return result;
+      }
+
+      async function fetchOverpassUncached(query, signal) {
         const endpoints = [
           'https://overpass-api.de/api/interpreter',
           'https://overpass.kumi.systems/api/interpreter'
@@ -2446,6 +2555,9 @@
         };
         const keywords = kwListMap[category] || [category];
         const viewbox = `${bbox.west.toFixed(4)},${bbox.north.toFixed(4)},${bbox.east.toFixed(4)},${bbox.south.toFixed(4)}`;
+        const cacheKey = `nm|${category}|${viewbox}`;
+        const cached = cacheGet(cacheKey);
+        if (cached) return cached;
         const all = [];
 
         await Promise.all(keywords.map(async q => {
@@ -2461,66 +2573,101 @@
             // Ignore
           }
         }));
+        if (all.length > 0) cacheSet(cacheKey, all);
         return all;
       }
 
       async function fetchWikipediaNearby(points, radiusMeters, signal) {
-        const pt = points[0];
-        if (!pt) return [];
+        const pts = samplePointsEvenly(points, 3);
+        if (pts.length === 0) return [];
         const gsRadius = Math.min(10000, Math.max(2000, radiusMeters));
-        try {
-          const url = `https://ko.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${pt.lat}|${pt.lng}&gsradius=${gsRadius}&gslimit=15&format=json&origin=*`;
-          const res = await fetch(url, { signal });
-          if (res.ok) {
-            const data = await res.json();
-            return (data && data.query && Array.isArray(data.query.geosearch)) ? data.query.geosearch : [];
+        const lists = await Promise.all(pts.map(async pt => {
+          const cacheKey = `wk|${ptKey(pt)}|${gsRadius}`;
+          const cached = cacheGet(cacheKey);
+          if (cached) return cached;
+          try {
+            const url = `https://ko.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${pt.lat}|${pt.lng}&gsradius=${gsRadius}&gslimit=15&format=json&origin=*`;
+            const res = await fetch(url, { signal });
+            if (res.ok) {
+              const data = await res.json();
+              const list = (data && data.query && Array.isArray(data.query.geosearch)) ? data.query.geosearch : [];
+              cacheSet(cacheKey, list);
+              return list;
+            }
+          } catch (err) {
+            // Ignore
           }
-        } catch (err) {
-          // Ignore
-        }
-        return [];
+          return [];
+        }));
+        return [].concat(...lists);
       }
+
+      // Kakao Local: category search (2 pages) + relevance-sorted keyword searches, at points spread along the route.
+      const KAKAO_PLAN = {
+        '맛집': { cats: ['FD6'], kws: [{ q: '맛집', code: 'FD6' }] },
+        '카페': { cats: ['CE7'], kws: [{ q: '카페', code: 'CE7' }] },
+        '관광': { cats: ['AT4'], kws: [{ q: '관광명소', code: 'AT4' }] },
+        '쇼핑': { cats: ['MT1'], kws: [{ q: '전통시장' }, { q: '쇼핑몰' }] },
+        '숙소': { cats: ['AD5'], kws: [{ q: '호텔', code: 'AD5' }, { q: '펜션', code: 'AD5' }] }
+      };
 
       async function fetchKakaoNearby(category, points, radiusMeters, apiKey, signal) {
         if (!apiKey) return { docs: [], error: null };
-        const catCodeMap = { '맛집': 'FD6', '카페': 'CE7', '관광': 'AT4', '쇼핑': 'MT1', '숙소': 'AD5' };
-        const kwMap = { '맛집': '맛집', '카페': '카페', '관광': '명소', '쇼핑': '쇼핑 시장', '숙소': '호텔 펜션' };
-        const code = catCodeMap[category] || 'FD6';
-        const kw = kwMap[category] || category;
+        const plan = KAKAO_PLAN[category] || KAKAO_PLAN['맛집'];
         const rad = Math.min(20000, Math.max(1500, radiusMeters));
-        const samplePts = points.slice(0, 3);
+        const samplePts = samplePointsEvenly(points, 4);
         const allDocs = [];
         let firstError = null;
 
-        await Promise.all(samplePts.map(async pt => {
-          if (signal && signal.aborted) return;
-          const urls = [
-            `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&x=${pt.lng}&y=${pt.lat}&radius=${rad}&sort=distance&size=15&page=1`,
-            `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(kw)}&x=${pt.lng}&y=${pt.lat}&radius=${rad}&sort=accuracy&size=15&page=1`
-          ];
-          for (const url of urls) {
-            if (signal && signal.aborted) return;
+        async function kakaoGet(url) {
+          const cached = cacheGet('kk|' + url);
+          if (cached) return cached;
+          const res = await fetch(url, { headers: { 'Authorization': `KakaoAK ${apiKey}` }, signal });
+          if (!res.ok) {
+            let errMsg = `HTTP ${res.status}`;
             try {
-              const res = await fetch(url, {
-                headers: { 'Authorization': `KakaoAK ${apiKey}` },
-                signal
-              });
-              if (res.ok) {
-                const data = await res.json();
-                if (data && Array.isArray(data.documents)) allDocs.push(...data.documents);
-              } else if (!firstError) {
-                let errMsg = `HTTP ${res.status}`;
-                try {
-                  const errBody = await res.json();
-                  if (errBody && errBody.message) errMsg += ` (${errBody.message})`;
-                } catch (e) {}
-                firstError = errMsg;
-              }
-            } catch (err) {
-              if (signal && signal.aborted) return;
-              if (!firstError) firstError = '네트워크/CORS 차단';
-            }
+              const errBody = await res.json();
+              if (errBody && errBody.message) errMsg += ` (${errBody.message})`;
+            } catch (e) {}
+            throw new Error(errMsg);
           }
+          const data = await res.json();
+          cacheSet('kk|' + url, data);
+          return data;
+        }
+
+        async function run(url, mark) {
+          if (signal && signal.aborted) return null;
+          try {
+            const data = await kakaoGet(url);
+            const docs = (data && Array.isArray(data.documents)) ? data.documents : [];
+            docs.forEach((d, i) => allDocs.push(Object.assign({}, d, mark(i))));
+            return data;
+          } catch (err) {
+            if (signal && signal.aborted) return null;
+            if (!firstError) firstError = (err && err.message && err.message.startsWith('HTTP')) ? err.message : '네트워크/CORS 차단';
+            return null;
+          }
+        }
+
+        await Promise.all(samplePts.map(async pt => {
+          const base = `x=${pt.lng}&y=${pt.lat}&radius=${rad}&size=15`;
+          const jobs = [];
+          plan.cats.forEach(code => {
+            jobs.push((async () => {
+              const url1 = `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&${base}&sort=distance&page=1`;
+              const first = await run(url1, () => ({}));
+              if (first && first.meta && first.meta.is_end === false) {
+                await run(url1.replace('&page=1', '&page=2'), () => ({}));
+              }
+            })());
+          });
+          plan.kws.forEach(kw => {
+            const codeParam = kw.code ? `&category_group_code=${kw.code}` : '';
+            const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(kw.q)}${codeParam}&${base}&sort=accuracy&page=1`;
+            jobs.push(run(url, i => ({ _kakaoRank: i })));
+          });
+          await Promise.all(jobs);
         }));
         return { docs: allDocs, error: allDocs.length > 0 ? null : firstError };
       }
@@ -2531,16 +2678,22 @@
           '맛집': ['restaurant'],
           '카페': ['cafe', 'bakery'],
           '관광': ['tourist_attraction', 'museum', 'park'],
-          '쇼핑': ['shopping_mall', 'department_store', 'market'],
+          '쇼핑': ['shopping_mall', 'department_store', 'market', 'gift_shop'],
           '숙소': ['hotel', 'lodging']
         };
         const includedTypes = typeMap[category] || ['restaurant'];
-        const samplePts = points.slice(0, 2);
+        const samplePts = samplePointsEvenly(points, 2);
+        const radius = Math.min(50000, Math.max(1500, radiusMeters));
         const allPlaces = [];
         let firstError = null;
+        let limited = false;
 
         await Promise.all(samplePts.map(async pt => {
           if (signal && signal.aborted) return;
+          const cacheKey = `gp|${category}|${ptKey(pt)}|${radius}`;
+          const cached = cacheGet(cacheKey);
+          if (cached) { allPlaces.push(...cached); return; }
+          if (!tryConsumeGoogleCall()) { limited = true; return; }
           try {
             const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
               method: 'POST',
@@ -2556,7 +2709,7 @@
                 locationRestriction: {
                   circle: {
                     center: { latitude: pt.lat, longitude: pt.lng },
-                    radius: Math.min(50000, Math.max(1500, radiusMeters))
+                    radius
                   }
                 }
               }),
@@ -2564,7 +2717,9 @@
             });
             if (res.ok) {
               const data = await res.json();
-              if (data && Array.isArray(data.places)) allPlaces.push(...data.places);
+              const places = (data && Array.isArray(data.places)) ? data.places : [];
+              cacheSet(cacheKey, places);
+              allPlaces.push(...places);
             } else if (!firstError) {
               firstError = `HTTP ${res.status}`;
             }
@@ -2573,7 +2728,7 @@
             if (!firstError) firstError = '네트워크/CORS 오류';
           }
         }));
-        return { places: allPlaces, error: allPlaces.length > 0 ? null : firstError };
+        return { places: allPlaces, error: allPlaces.length > 0 ? null : firstError, limited };
       }
 
       async function testApiConnections() {
@@ -2627,7 +2782,9 @@
           }
         }
 
-        if (gKey) {
+        if (gKey && !tryConsumeGoogleCall()) {
+          lines.push(`⚠️ 오늘 Google 검색 한도(${GOOGLE_DAILY_LIMIT}회)를 모두 사용해 Google 테스트는 건너뛰었어요. 내일 다시 시도해 주세요.`);
+        } else if (gKey) {
           try {
             const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
               method: 'POST',
@@ -2648,7 +2805,7 @@
               lines.push(`✅ Google Places API 정상 연결됨 (테스트 검색 ${(data.places || []).length}건 응답)`);
             } else {
               allOk = false;
-              lines.push(`❌ Google Places API 오류 (HTTP ${res.status}): Places API (New) 활성화 및 키 권한을 확인해 주세요.`);
+              lines.push(`❌ Google Places API 오류 (HTTP ${res.status}): Places API (New) 사용 설정과 키 제한(웹사이트 https://bol-star.github.io/*, API Places API (New))을 확인해 주세요.`);
             }
           } catch (err) {
             allOk = false;
@@ -2682,6 +2839,7 @@
           : `출발·중간·도착 지점(${ctx.points.length}곳) 경로 전체를 따라 주변 추천 장소와 메뉴를 통합 검색합니다.`;
 
         document.getElementById('nearby-radius-select').value = String(state.nearbyRadius);
+        document.getElementById('nearby-sort-select').value = state.nearbySort;
         updateApiStatusBadges();
         modal.classList.remove('hidden');
         renderNearbyCategoryPills();
@@ -2775,13 +2933,34 @@
         if (mySeq !== nearbySearchSeq) return;
 
         const merged = [];
-        const seenNames = new Set();
 
+        // Same place = similar name AND within 150 m. Same-name branches far apart stay separate.
         function addUnique(item) {
-          const norm = (item.name || '').trim().toLowerCase().replace(/\s+/g, '');
-          if (!norm || seenNames.has(norm) || !isValidCoord(item.lat, item.lng)) return;
-          seenNames.add(norm);
-          merged.push(item);
+          if (!item.name || !isValidCoord(item.lat, item.lng)) return;
+          const norm = normalizePlaceName(item.name);
+          if (!norm) return;
+          item._norm = norm;
+          item.sources = [item.source];
+          const dup = merged.find(m => haversineKm(m.lat, m.lng, item.lat, item.lng) <= 0.15 && namesLookAlike(m._norm, norm));
+          if (!dup) { merged.push(item); return; }
+          if (!dup.sources.includes(item.source)) dup.sources.push(item.source);
+          if (!Number.isFinite(dup.ratingValue) && Number.isFinite(item.ratingValue)) {
+            dup.ratingValue = item.ratingValue;
+            dup.ratingCount = item.ratingCount;
+            dup.rating = item.rating;
+          }
+          if (Number.isFinite(item.kakaoRank)) {
+            dup.kakaoRank = Number.isFinite(dup.kakaoRank) ? Math.min(dup.kakaoRank, item.kakaoRank) : item.kakaoRank;
+          }
+          if (!dup.externalUrl && item.externalUrl) dup.externalUrl = item.externalUrl;
+          if (item.source === 'curated') {
+            dup.menuTitle = item.menuTitle;
+            dup.menus = item.menus;
+            dup.budget = item.budget;
+            if (item.desc) dup.desc = item.desc;
+          } else if (!dup.desc && item.desc) {
+            dup.desc = item.desc;
+          }
         }
 
         // Priority 1: Google Places
@@ -2803,6 +2982,8 @@
             menus: inferred.menus,
             desc: p.formattedAddress || `Google 평점 기반 추천 ${cat}`,
             rating: p.rating ? `★ ${p.rating}${p.userRatingCount ? ` (${p.userRatingCount})` : ''}` : '',
+            ratingValue: Number.isFinite(Number(p.rating)) && p.rating ? Number(p.rating) : undefined,
+            ratingCount: Number(p.userRatingCount) || 0,
             externalUrl: p.googleMapsUri || '',
             distKm,
             source: 'google',
@@ -2827,6 +3008,7 @@
             menus: inferred.menus,
             desc: d.road_address_name || d.address_name || d.category_name || '',
             externalUrl: d.place_url || '',
+            kakaoRank: Number.isFinite(d._kakaoRank) ? d._kakaoRank : undefined,
             distKm,
             source: 'kakao',
             sourceLabel: '카카오'
@@ -2905,16 +3087,26 @@
           });
         });
 
-        merged.sort((a, b) => a.distKm - b.distKm);
+        merged.forEach(m => {
+          m.score = scoreNearbyItem(m, radiusKm);
+          m.sourceLabel = [...new Set(m.sources.map(s => SOURCE_LABEL[s] || s))].join(' · ');
+        });
+        const byDistance = state.nearbySort === 'distance';
+        merged.sort(byDistance
+          ? (a, b) => a.distKm - b.distKm
+          : (a, b) => (b.score - a.score) || (a.distKm - b.distKm));
         const finalItems = merged.slice(0, 40);
         nearbyRenderedItems = finalItems;
 
         const apiWarnings = [];
         if (kakaoRes.error) apiWarnings.push(`카카오 API 오류: ${kakaoRes.error}`);
         if (gPlacesRes.error) apiWarnings.push(`Google Places 오류: ${gPlacesRes.error}`);
-        const warnHtml = apiWarnings.length > 0
+        let warnHtml = apiWarnings.length > 0
           ? `<div class="mt-1 text-rose-600 font-semibold">${escapeHtml(apiWarnings.join(' / '))} — 'API 키 연결'에서 [연결 테스트]를 눌러 확인해 보세요.</div>`
           : '';
+        if (gPlacesRes.limited) {
+          warnHtml += `<div class="mt-1 text-amber-700 font-semibold">오늘 Google 검색 한도(${GOOGLE_DAILY_LIMIT}회)를 다 써서 새 Google 검색은 내일부터 다시 합니다. 지금은 카카오·오픈맵 결과 위주로 보여드려요.</div>`;
+        }
 
         if (finalItems.length === 0) {
           statusEl.innerHTML = `<div>반경 ${radiusKm}km 내에서 ${escapeHtml(cat)} 검색 결과가 없습니다.</div>${warnHtml}`;
@@ -2926,8 +3118,9 @@
             </div>
           `;
         } else {
-          const sourcesUsed = [...new Set(finalItems.map(i => i.sourceLabel))].join(' · ');
-          statusEl.innerHTML = `<div>총 <strong>${finalItems.length}곳</strong>의 ${escapeHtml(cat)} 추천을 찾았습니다 (가까운 순 · 출처: ${escapeHtml(sourcesUsed)}).</div>${warnHtml}`;
+          const sourcesUsed = [...new Set([].concat(...finalItems.map(i => i.sources.map(s => SOURCE_LABEL[s] || s))))].join(' · ');
+          const sortLabel = byDistance ? '가까운 순' : '추천순: 평점·리뷰·여러 출처 일치·거리 반영';
+          statusEl.innerHTML = `<div>총 <strong>${finalItems.length}곳</strong>의 ${escapeHtml(cat)} 추천을 찾았습니다 (${sortLabel} · 출처: ${escapeHtml(sourcesUsed)}).</div>${warnHtml}`;
           renderNearbyCards(finalItems);
         }
         if (window.lucide) lucide.createIcons();
@@ -3076,6 +3269,10 @@
         });
         document.getElementById('nearby-radius-select').addEventListener('change', function (e) {
           state.nearbyRadius = Number(e.target.value) || 3000;
+          fetchAndRenderNearbyRecommendations();
+        });
+        document.getElementById('nearby-sort-select').addEventListener('change', function (e) {
+          state.nearbySort = e.target.value === 'distance' ? 'distance' : 'score';
           fetchAndRenderNearbyRecommendations();
         });
 
@@ -3582,6 +3779,7 @@
           document.getElementById('input-gplaces-key').value = state.apiKeys.gplaces || '';
           document.getElementById('api-test-result').classList.add('hidden');
           updateApiStatusBadges();
+          updateGoogleUsageLabel();
           document.getElementById('modal-api-settings').classList.remove('hidden');
         }
         // API Settings PIN Lock — the PIN itself is not stored, only its SHA-256 hash
