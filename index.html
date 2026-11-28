@@ -632,14 +632,14 @@
             <span>카카오 REST API 키 (국내 맛집·카페 추천 최적)</span>
             <span id="badge-kakao-status" class="text-[10px] font-bold text-slate-400">미설정</span>
           </label>
-          <input id="input-kakao-key" type="password" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Kakao Developers REST API 키" />
+          <input id="input-kakao-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Kakao Developers REST API 키" />
         </div>
         <div>
           <label for="input-gplaces-key" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
             <span>Google Places API 키 (국내·해외 평점 포함)</span>
             <span id="badge-gplaces-status" class="text-[10px] font-bold text-slate-400">미설정</span>
           </label>
-          <input id="input-gplaces-key" type="password" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="AIza..." />
+          <input id="input-gplaces-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="AIza..." />
         </div>
       </div>
       <div id="api-test-result" class="hidden rounded-xl p-3 text-xs leading-relaxed border"></div>
@@ -1564,9 +1564,10 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
       }
 
-      function openConfirm(title, message, onConfirm) {
+      function openConfirm(title, message, onConfirm, okLabel) {
         document.getElementById('confirm-title').textContent = title;
         document.getElementById('confirm-message').textContent = message;
+        document.getElementById('btn-confirm-ok').textContent = okLabel || '삭제';
         pendingConfirmAction = onConfirm;
         document.getElementById('modal-confirm').classList.remove('hidden');
       }
@@ -3719,12 +3720,43 @@
           if (e.target === this) closeApiPinModal();
         });
 
-        document.getElementById('btn-test-api-keys').addEventListener('click', testApiConnections);
+        // Keep typed keys even when the window is closed with X or only tested.
+        // A non-empty field always overwrites; blanking a field only takes effect
+        // via [저장 및 적용] or [키 초기화], so a saved key is never lost by accident.
+        function persistTypedApiKeys() {
+          const kakao = document.getElementById('input-kakao-key').value.trim();
+          const gplaces = document.getElementById('input-gplaces-key').value.trim();
+          const next = {
+            kakao: kakao || state.apiKeys.kakao || '',
+            gplaces: gplaces || state.apiKeys.gplaces || ''
+          };
+          const changed = next.kakao !== (state.apiKeys.kakao || '') || next.gplaces !== (state.apiKeys.gplaces || '');
+          if (changed) {
+            state.apiKeys = next;
+            saveApiKeys(state.apiKeys);
+            updateApiStatusBadges();
+          }
+          return changed;
+        }
+
+        function closeApiSettingsModal() {
+          const changed = persistTypedApiKeys();
+          document.getElementById('modal-api-settings').classList.add('hidden');
+          if (changed) {
+            showToast('입력한 API 키를 저장했어요.');
+            if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
+              fetchAndRenderNearbyRecommendations();
+            }
+          }
+        }
+
+        document.getElementById('btn-test-api-keys').addEventListener('click', function () {
+          persistTypedApiKeys();
+          testApiConnections();
+        });
         document.getElementById('btn-open-api-modal').addEventListener('click', requestApiSettingsAccess);
         document.getElementById('btn-nearby-api-config').addEventListener('click', requestApiSettingsAccess);
-        document.getElementById('btn-close-api-modal').addEventListener('click', function () {
-          document.getElementById('modal-api-settings').classList.add('hidden');
-        });
+        document.getElementById('btn-close-api-modal').addEventListener('click', closeApiSettingsModal);
         document.getElementById('btn-save-api-keys').addEventListener('click', function () {
           state.apiKeys = {
             kakao: document.getElementById('input-kakao-key').value.trim(),
@@ -3739,15 +3771,17 @@
           }
         });
         document.getElementById('btn-clear-api-keys').addEventListener('click', function () {
-          state.apiKeys = { kakao: '', gplaces: '' };
-          saveApiKeys(state.apiKeys);
-          document.getElementById('input-kakao-key').value = '';
-          document.getElementById('input-gplaces-key').value = '';
-          updateApiStatusBadges();
-          showToast('API 키가 초기화되었습니다. 기본 오픈 지도 검색을 사용합니다.');
-          if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
-            fetchAndRenderNearbyRecommendations();
-          }
+          openConfirm('API 키 초기화', '저장된 카카오·Google API 키를 모두 지울까요? 지운 키는 다시 입력해야 합니다.', function () {
+            state.apiKeys = { kakao: '', gplaces: '' };
+            saveApiKeys(state.apiKeys);
+            document.getElementById('input-kakao-key').value = '';
+            document.getElementById('input-gplaces-key').value = '';
+            updateApiStatusBadges();
+            showToast('API 키가 초기화되었습니다. 기본 오픈 지도 검색을 사용합니다.');
+            if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
+              fetchAndRenderNearbyRecommendations();
+            }
+          }, '초기화');
         });
 
         // Confirm Modal
