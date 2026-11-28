@@ -627,16 +627,16 @@
         </button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        <strong>오픈 지도(Overpass·Nominatim·위키백과) + 인기 추천 DB</strong>와 <strong>Google 장소 검색</strong>은 키 없이 자동으로 쓰입니다.
-        카카오 키를 넣으면 국내 장소가 훨씬 더 풍성하게 검색됩니다. (카카오 키는 이 브라우저에만 저장됩니다.)
+        <strong>카카오·Google 장소 검색</strong>은 공용 서버로, <strong>오픈 지도(Overpass·Nominatim·위키백과) + 인기 추천 DB</strong>는 바로 연결돼요.
+        가족·친구 누구도 키를 입력할 필요가 없어요. (키는 공용 서버에만 저장됩니다.)
       </p>
       <div class="space-y-3">
-        <div>
-          <label for="input-kakao-key" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
-            <span>카카오 REST API 키 (국내 맛집·카페 추천 최적)</span>
-            <span id="badge-kakao-status" class="text-[10px] font-bold text-slate-400">미설정</span>
-          </label>
-          <input id="input-kakao-key" type="password" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Kakao Developers REST API 키" />
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>카카오 장소 검색 (국내 맛집·카페 추천 최적)</span>
+            <span id="badge-kakao-status" class="text-[10px] font-bold text-slate-400">확인 중</span>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">키 입력 없이 공용 서버로 연결돼요. 카카오는 무료 한도(하루 10만 회) 안에서 요금이 없어 횟수를 따로 세지 않아요.</p>
         </div>
         <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
@@ -648,12 +648,9 @@
         </div>
       </div>
       <div id="api-test-result" class="hidden rounded-xl p-3 text-xs leading-relaxed border"></div>
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <button id="btn-clear-api-keys" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">키 초기화</button>
-        <div class="flex items-center gap-2">
-          <button id="btn-test-api-keys" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">연결 테스트</button>
-          <button id="btn-save-api-keys" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">저장 및 적용</button>
-        </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+        <button id="btn-test-api-keys" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">연결 테스트</button>
+        <button id="btn-done-api-modal" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">닫기</button>
       </div>
     </div>
   </div>
@@ -1450,8 +1447,7 @@
         nearbyCtx: null, // { mode: 'stop' | 'segment' | 'day', dayNumber, insertIndex, title, lat, lng, lat2, lng2 }
         nearbyCategory: '맛집',
         nearbyRadius: 200,
-        nearbySort: 'score',
-        apiKeys: loadApiKeys()
+        nearbySort: 'score'
       };
 
       state.activeTripId = state.trips[0] ? state.trips[0].id : '';
@@ -1489,34 +1485,26 @@
         }
       }
 
-      function loadApiKeys() {
+      // Keys used to live in this browser; both Kakao and Google now go through the shared server.
+      // An old Google key is dropped right away; an old Kakao key once the server confirms it has its own.
+      function cleanupOldBrowserKeys(dropKakaoToo) {
         try {
           const raw = localStorage.getItem(API_KEYS_STORAGE);
-          if (raw) {
-            const p = JSON.parse(raw);
-            // Google now goes through the shared server; drop any old browser-stored Google key.
-            if (p && p.gplaces) localStorage.setItem(API_KEYS_STORAGE, JSON.stringify({ kakao: p.kakao || '' }));
-            return { kakao: p.kakao || '' };
-          }
-        } catch (e) {
-          // Ignore
-        }
-        return { kakao: '' };
-      }
-
-      function saveApiKeys(keys) {
-        try {
-          localStorage.setItem(API_KEYS_STORAGE, JSON.stringify(keys));
+          if (!raw) return;
+          const p = JSON.parse(raw) || {};
+          if (dropKakaoToo || !p.kakao) localStorage.removeItem(API_KEYS_STORAGE);
+          else if (p.gplaces) localStorage.setItem(API_KEYS_STORAGE, JSON.stringify({ kakao: p.kakao }));
         } catch (e) {
           // Ignore
         }
       }
 
       function updateApiStatusBadges() {
-        const hasKakao = Boolean(state.apiKeys && state.apiKeys.kakao);
+        const kakaoNoKey = kakaoConfigured === false;
+        const hasKakao = Boolean(SHARED_PROXY_URL) && !kakaoNoKey;
         const googleLimited = Boolean(googleUsage && googleUsage.used >= googleUsage.limit);
         const googleNoKey = Boolean(googleUsage && googleUsage.keyConfigured === false);
-        const hasGoogle = Boolean(GOOGLE_PROXY_URL) && !googleNoKey && !googleLimited;
+        const hasGoogle = Boolean(SHARED_PROXY_URL) && !googleNoKey && !googleLimited;
         const anyKey = hasKakao || hasGoogle;
 
         const dot = document.getElementById('header-api-dot');
@@ -1532,13 +1520,17 @@
 
         const kBadge = document.getElementById('badge-kakao-status');
         if (kBadge) {
-          kBadge.textContent = hasKakao ? '연결됨' : '미설정';
-          kBadge.className = hasKakao ? 'text-[10px] font-bold text-emerald-600' : 'text-[10px] font-bold text-slate-400';
+          let text = '연결됨', cls = 'text-[10px] font-bold text-emerald-600';
+          if (!SHARED_PROXY_URL) { text = '미설정'; cls = 'text-[10px] font-bold text-slate-400'; }
+          else if (kakaoNoKey) { text = '서버 키 없음'; cls = 'text-[10px] font-bold text-amber-600'; }
+          else if (kakaoConfigured === null) { text = '확인 중'; cls = 'text-[10px] font-bold text-slate-400'; }
+          kBadge.textContent = text;
+          kBadge.className = cls;
         }
         const gBadge = document.getElementById('badge-gplaces-status');
         if (gBadge) {
           let text = '연결됨', cls = 'text-[10px] font-bold text-emerald-600';
-          if (!GOOGLE_PROXY_URL) { text = '미설정'; cls = 'text-[10px] font-bold text-slate-400'; }
+          if (!SHARED_PROXY_URL) { text = '미설정'; cls = 'text-[10px] font-bold text-slate-400'; }
           else if (googleNoKey) { text = '서버 키 없음'; cls = 'text-[10px] font-bold text-amber-600'; }
           else if (googleLimited) { text = '이번 달 한도 도달'; cls = 'text-[10px] font-bold text-amber-600'; }
           gBadge.textContent = text;
@@ -2419,12 +2411,22 @@
       // It holds the Google key and counts every call from every person, browser and device
       // in one place. After GOOGLE_MONTHLY_LIMIT calls in a month it stops calling Google and
       // the app searches without Google. The browser never calls Google directly.
-      const GOOGLE_PROXY_URL = 'https://script.google.com/macros/s/AKfycbxK9x1mn8EHyOp1ym1GC7-MDuer9JjuN4q6czmbdo16g4XDwB-MIz5z_TQWyc4Iys4u/exec';
+      const SHARED_PROXY_URL = 'https://script.google.com/macros/s/AKfycbxK9x1mn8EHyOp1ym1GC7-MDuer9JjuN4q6czmbdo16g4XDwB-MIz5z_TQWyc4Iys4u/exec';
       const GOOGLE_MONTHLY_LIMIT = 1000;
       let googleUsage = null; // { used, limit, keyConfigured } as last reported by the server
       let googleUsageError = false;
+      let kakaoConfigured = null; // true/false once the server has said whether it holds a Kakao key
+
+      function noteServerStatus(info) {
+        if (!info || typeof info.kakaoConfigured !== 'boolean') return;
+        const changed = kakaoConfigured !== info.kakaoConfigured;
+        kakaoConfigured = info.kakaoConfigured;
+        if (kakaoConfigured) cleanupOldBrowserKeys(true);
+        if (changed) updateApiStatusBadges();
+      }
 
       function noteGoogleUsage(data) {
+        if (data && typeof data.kakaoConfigured === 'boolean') noteServerStatus(data);
         if (!data || !Number.isFinite(Number(data.used))) return;
         googleUsage = Object.assign({}, googleUsage, {
           used: Number(data.used),
@@ -2439,9 +2441,9 @@
       }
 
       async function refreshGoogleUsage() {
-        if (!GOOGLE_PROXY_URL) { updateGoogleUsageLabel(); return; }
+        if (!SHARED_PROXY_URL) { updateGoogleUsageLabel(); return; }
         try {
-          const res = await fetch(`${GOOGLE_PROXY_URL}?action=usage`);
+          const res = await fetch(`${SHARED_PROXY_URL}?action=usage`);
           noteGoogleUsage(await res.json());
         } catch (e) {
           googleUsageError = true;
@@ -2453,7 +2455,7 @@
         const el = document.getElementById('gplaces-usage');
         if (!el) return;
         let text, warn = false;
-        if (!GOOGLE_PROXY_URL) {
+        if (!SHARED_PROXY_URL) {
           text = 'Google 공용 서버가 아직 연결되지 않았어요.';
           warn = true;
         } else if (googleUsageError && !googleUsage) {
@@ -2580,6 +2582,7 @@
         return result;
       }
 
+      const OVERPASS_ENDPOINT_TIMEOUT_MS = 4000;
       async function fetchOverpassUncached(query, signal) {
         const endpoints = [
           'https://overpass-api.de/api/interpreter',
@@ -2587,12 +2590,17 @@
         ];
         for (const ep of endpoints) {
           if (signal && signal.aborted) return [];
+          // A busy Overpass server can hang for many seconds; give each one a short budget, then try the next.
+          const ctl = new AbortController();
+          const onAbort = () => ctl.abort();
+          if (signal) signal.addEventListener('abort', onAbort, { once: true });
+          const timer = setTimeout(() => ctl.abort(), OVERPASS_ENDPOINT_TIMEOUT_MS);
           try {
             const res = await fetch(ep, {
               method: 'POST',
               headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
               body: 'data=' + encodeURIComponent(query),
-              signal
+              signal: ctl.signal
             });
             if (res.ok) {
               const data = await res.json();
@@ -2600,6 +2608,9 @@
             }
           } catch (err) {
             if (signal && signal.aborted) return [];
+          } finally {
+            clearTimeout(timer);
+            if (signal) signal.removeEventListener('abort', onAbort);
           }
         }
         return [];
@@ -2671,72 +2682,91 @@
         '숙소': { cats: ['AD5'], kws: [{ q: '호텔', code: 'AD5' }, { q: '펜션', code: 'AD5' }] }
       };
 
-      async function fetchKakaoNearby(category, points, radiusMeters, apiKey, signal) {
-        if (!apiKey) return { docs: [], error: null };
+      // Kakao goes through the same shared server as Google (key kept there, nobody enters one).
+      // All page-1 requests travel in one batch; category pages that have more results get a second batch for page 2.
+      const KAKAO_BATCH_MAX = 40;
+      async function kakaoProxyBatch(paths, signal) {
+        const out = new Array(paths.length);
+        const missing = [];
+        paths.forEach((p, i) => {
+          const cached = cacheGet('kk|' + p);
+          if (cached) out[i] = { status: 200, data: cached };
+          else missing.push(i);
+        });
+        if (missing.length === 0) return { results: out, error: null };
+        const res = await fetch(SHARED_PROXY_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'kakao', reqs: missing.map(i => paths[i]).slice(0, KAKAO_BATCH_MAX) }),
+          signal
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (data && data.error === 'not_configured') noteServerStatus({ kakaoConfigured: false });
+          return { results: out, error: data && data.error === 'not_configured' ? '공용 서버에 카카오 키가 아직 없어요' : `공용 서버 오류 (${(data && data.error) || '응답 없음'})` };
+        }
+        noteServerStatus({ kakaoConfigured: true });
+        let error = null;
+        missing.forEach((idx, j) => {
+          const r = data.results && data.results[j];
+          out[idx] = r || null;
+          if (r && r.status === 200) cacheSet('kk|' + paths[idx], r.data);
+          else if (r && !error) error = `HTTP ${r.status}${r.error ? ` (${r.error})` : ''}`;
+        });
+        return { results: out, error };
+      }
+
+      async function fetchKakaoNearby(category, points, radiusMeters, signal) {
+        if (!SHARED_PROXY_URL) return { docs: [], error: null };
         const plan = KAKAO_PLAN[category] || KAKAO_PLAN['맛집'];
         const rad = Math.min(20000, Math.max(100, Math.round(radiusMeters)));
         // Small radius covers little ground per point, so search at more stops along the route.
         const samplePts = samplePointsEvenly(points, rad <= 1000 ? 6 : 4);
         const allDocs = [];
-        let firstError = null;
 
-        async function kakaoGet(url) {
-          const cached = cacheGet('kk|' + url);
-          if (cached) return cached;
-          const res = await fetch(url, { headers: { 'Authorization': `KakaoAK ${apiKey}` }, signal });
-          if (!res.ok) {
-            let errMsg = `HTTP ${res.status}`;
-            try {
-              const errBody = await res.json();
-              if (errBody && errBody.message) errMsg += ` (${errBody.message})`;
-            } catch (e) {}
-            throw new Error(errMsg);
-          }
-          const data = await res.json();
-          cacheSet('kk|' + url, data);
-          return data;
-        }
-
-        async function run(url, mark) {
-          if (signal && signal.aborted) return null;
-          try {
-            const data = await kakaoGet(url);
-            const docs = (data && Array.isArray(data.documents)) ? data.documents : [];
-            docs.forEach((d, i) => allDocs.push(Object.assign({}, d, mark(i))));
-            return data;
-          } catch (err) {
-            if (signal && signal.aborted) return null;
-            if (!firstError) firstError = (err && err.message && err.message.startsWith('HTTP')) ? err.message : '네트워크/CORS 차단';
-            return null;
-          }
-        }
-
-        await Promise.all(samplePts.map(async pt => {
-          const base = `x=${pt.lng}&y=${pt.lat}&radius=${rad}&size=15`;
-          const jobs = [];
+        const reqs = []; // { path, rank }
+        samplePts.forEach(pt => {
+          const base = `x=${Number(pt.lng).toFixed(6)}&y=${Number(pt.lat).toFixed(6)}&radius=${rad}&size=15`;
           plan.cats.forEach(code => {
-            jobs.push((async () => {
-              const url1 = `https://dapi.kakao.com/v2/local/search/category.json?category_group_code=${code}&${base}&sort=distance&page=1`;
-              const first = await run(url1, () => ({}));
-              if (first && first.meta && first.meta.is_end === false) {
-                await run(url1.replace('&page=1', '&page=2'), () => ({}));
-              }
-            })());
+            reqs.push({ path: `/v2/local/search/category.json?category_group_code=${code}&${base}&sort=distance&page=1`, rank: false });
           });
           plan.kws.forEach(kw => {
             const codeParam = kw.code ? `&category_group_code=${kw.code}` : '';
-            const url = `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(kw.q)}${codeParam}&${base}&sort=accuracy&page=1`;
-            jobs.push(run(url, i => ({ _kakaoRank: i })));
+            reqs.push({ path: `/v2/local/search/keyword.json?query=${encodeURIComponent(kw.q)}${codeParam}&${base}&sort=accuracy&page=1`, rank: true });
           });
-          await Promise.all(jobs);
-        }));
-        return { docs: allDocs, error: allDocs.length > 0 ? null : firstError };
+        });
+
+        function take(results, list) {
+          results.forEach((r, i) => {
+            if (!r || r.status !== 200 || !r.data) return;
+            const docs = Array.isArray(r.data.documents) ? r.data.documents : [];
+            docs.forEach((d, k) => allDocs.push(list[i].rank ? Object.assign({}, d, { _kakaoRank: k }) : Object.assign({}, d)));
+          });
+        }
+
+        try {
+          const first = await kakaoProxyBatch(reqs.map(r => r.path), signal);
+          take(first.results, reqs);
+          const page2 = reqs
+            .filter((r, i) => !r.rank && first.results[i] && first.results[i].status === 200 &&
+              first.results[i].data && first.results[i].data.meta && first.results[i].data.meta.is_end === false)
+            .map(r => ({ path: r.path.replace('&page=1', '&page=2'), rank: false }));
+          let error = first.error;
+          if (page2.length > 0 && !(signal && signal.aborted)) {
+            const second = await kakaoProxyBatch(page2.map(r => r.path), signal);
+            take(second.results, page2);
+            if (!error) error = second.error;
+          }
+          return { docs: allDocs, error: allDocs.length > 0 ? null : error };
+        } catch (err) {
+          if (signal && signal.aborted) return { docs: allDocs, error: null };
+          return { docs: allDocs, error: allDocs.length > 0 ? null : '공용 서버 연결 실패' };
+        }
       }
 
       // Google Places via the shared server. The server picks the place types and fields,
       // counts the call, and answers limited:true once the month's calls are used up.
       async function fetchGooglePlacesNearby(category, points, radiusMeters, signal) {
-        if (!GOOGLE_PROXY_URL) return { places: [], error: null, limited: false };
+        if (!SHARED_PROXY_URL) return { places: [], error: null, limited: false };
         const samplePts = samplePointsEvenly(points, 2);
         const radius = Math.min(10000, Math.max(100, Math.round(radiusMeters)));
         const allPlaces = [];
@@ -2748,7 +2778,7 @@
           const cacheKey = `gp|${category}|${ptKey(pt)}|${radius}`;
           const cached = cacheGet(cacheKey);
           if (cached) { allPlaces.push(...cached); return; }
-          const url = `${GOOGLE_PROXY_URL}?action=nearby&cat=${encodeURIComponent(category)}` +
+          const url = `${SHARED_PROXY_URL}?action=nearby&cat=${encodeURIComponent(category)}` +
             `&lat=${Number(pt.lat).toFixed(6)}&lng=${Number(pt.lng).toFixed(6)}&radius=${radius}`;
           try {
             const res = await fetch(url, { signal });
@@ -2772,7 +2802,6 @@
       }
 
       async function testApiConnections() {
-        const kakaoKey = document.getElementById('input-kakao-key').value.trim();
         const box = document.getElementById('api-test-result');
         const btn = document.getElementById('btn-test-api-keys');
 
@@ -2785,45 +2814,43 @@
         const lines = [];
         let allOk = true;
 
-        if (kakaoKey) {
+        if (SHARED_PROXY_URL) {
           try {
-            const url = 'https://dapi.kakao.com/v2/local/search/category.json?category_group_code=FD6&x=126.5219&y=33.5097&radius=2000&size=3';
-            const res = await fetch(url, { headers: { 'Authorization': `KakaoAK ${kakaoKey}` } });
-            if (res.ok) {
-              const data = await res.json();
-              const cnt = (data.documents || []).length;
-              lines.push(`✅ 카카오 REST API 정상 연결됨 (테스트 검색 ${cnt}건 응답)`);
+            const res = await fetch(SHARED_PROXY_URL, {
+              method: 'POST',
+              body: JSON.stringify({ action: 'kakao', reqs: ['/v2/local/search/category.json?category_group_code=FD6&x=126.5219&y=33.5097&radius=2000&size=3'] })
+            });
+            const data = await res.json();
+            const r = data && data.ok && data.results ? data.results[0] : null;
+            if (r && r.status === 200) {
+              noteServerStatus({ kakaoConfigured: true });
+              lines.push(`✅ 카카오 장소 검색 정상 연결됨 (테스트 검색 ${((r.data && r.data.documents) || []).length}건 응답)`);
+            } else if (data && data.error === 'not_configured') {
+              noteServerStatus({ kakaoConfigured: false });
+              allOk = false;
+              lines.push('❌ 공용 서버에 카카오 키가 아직 저장되지 않았어요. Apps Script [프로젝트 설정 > 스크립트 속성]에 KAKAO_REST_KEY를 넣어 주세요.');
+            } else if (r && r.status === 401) {
+              allOk = false;
+              lines.push(`❌ 카카오 인증 실패 (401${r.error ? ` — ${r.error}` : ''}): 서버에 넣은 키가 REST API 키가 맞는지 확인해 주세요.`);
+            } else if (r && r.status === 403) {
+              allOk = false;
+              lines.push(`❌ 카카오 권한 오류 (403${r.error ? ` — ${r.error}` : ''}): 카카오 개발자 콘솔에서 [카카오맵] 사용 설정이 켜져 있는지 확인해 주세요.`);
             } else {
               allOk = false;
-              let detail = '';
-              try {
-                const err = await res.json();
-                detail = err.message ? ` — ${err.message}` : '';
-              } catch (e) {}
-              if (res.status === 401) {
-                lines.push(`❌ 카카오 API 인증 실패 (401${detail}): REST API 키가 맞는지 확인해 주세요.`);
-              } else if (res.status === 403) {
-                lines.push(`❌ 카카오 API 권한 오류 (403${detail}): [제품 설정 > 카카오맵 > 사용 설정]이 ON인지 확인해 주세요.`);
-              } else {
-                lines.push(`❌ 카카오 API 오류 (HTTP ${res.status}${detail})`);
-              }
+              lines.push(`❌ 카카오 장소 검색 오류 (${r ? `HTTP ${r.status}${r.error ? ` — ${r.error}` : ''}` : ((data && data.error) || '응답 없음')})`);
             }
           } catch (err) {
             allOk = false;
-            lines.push('⚠️ 카카오 API 호출이 브라우저 보안 정책(CORS/네트워크)으로 차단되었습니다. GitHub Pages 등에 배포해 실행하면 정상 작동합니다.');
+            lines.push('⚠️ 카카오 검색용 공용 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.');
           }
         }
 
-        if (!kakaoKey) {
-          lines.push('ℹ️ 카카오 키가 없어 카카오 테스트는 건너뛰었어요.');
-        }
-
-        if (!GOOGLE_PROXY_URL) {
+        if (!SHARED_PROXY_URL) {
           allOk = false;
           lines.push('⚠️ Google 공용 서버 주소가 아직 설정되지 않았어요.');
         } else {
           try {
-            const res = await fetch(`${GOOGLE_PROXY_URL}?action=test`);
+            const res = await fetch(`${SHARED_PROXY_URL}?action=test`);
             const data = await res.json();
             noteGoogleUsage(data);
             const usageText = Number.isFinite(Number(data.used)) ? ` · 이번 달 ${Number(data.used).toLocaleString()}/${(Number(data.limit) || GOOGLE_MONTHLY_LIMIT).toLocaleString()}회` : '';
@@ -2951,19 +2978,40 @@
           if (mySeq === nearbySearchSeq && nearbyAbortController) {
             nearbyAbortController.abort();
           }
-        }, 9000);
+        }, 10000);
 
-        const [kakaoRes, gPlacesRes, overpassEls, nomItems, wikiItems] = await Promise.all([
-          fetchKakaoNearby(cat, ctx.points, radiusMeters, state.apiKeys.kakao, signal),
-          fetchGooglePlacesNearby(cat, ctx.points, radiusMeters, signal),
-          fetchOverpassWithMirror(cat, bbox, signal),
-          fetchNominatimNearby(cat, bbox, signal),
-          cat === '관광' ? fetchWikipediaNearby(ctx.points, radiusMeters, signal) : Promise.resolve([])
-        ]);
+        // Each source shows up as soon as it answers; the list is rebuilt (merged, deduped, ranked) every time.
+        const jobs = {
+          kakao: fetchKakaoNearby(cat, ctx.points, radiusMeters, signal),
+          google: fetchGooglePlacesNearby(cat, ctx.points, radiusMeters, signal),
+          overpass: fetchOverpassWithMirror(cat, bbox, signal),
+          nominatim: fetchNominatimNearby(cat, bbox, signal)
+        };
+        if (cat === '관광') jobs.wiki = fetchWikipediaNearby(ctx.points, radiusMeters, signal);
+        const results = {};
+        Object.keys(jobs).forEach(k => { results[k] = null; });
+        const PENDING_LABEL = { kakao: '카카오', google: 'Google', overpass: '오픈맵', nominatim: '오픈맵', wiki: '위키백과' };
+        const EMPTY_RESULT = { kakao: { docs: [], error: null }, google: { places: [], error: null, limited: false } };
+
+        await Promise.all(Object.keys(jobs).map(k => jobs[k]
+          .catch(() => EMPTY_RESULT[k] || [])
+          .then(value => {
+            results[k] = value;
+            if (mySeq === nearbySearchSeq) renderMerged(false);
+          })));
         clearTimeout(timeoutId);
 
         // Critical guard: if user already clicked another category or closed modal, discard stale result!
         if (mySeq !== nearbySearchSeq) return;
+        renderMerged(true);
+
+        function renderMerged(isFinal) {
+        const kakaoRes = results.kakao || EMPTY_RESULT.kakao;
+        const gPlacesRes = results.google || EMPTY_RESULT.google;
+        const overpassEls = results.overpass || [];
+        const nomItems = results.nominatim || [];
+        const wikiItems = results.wiki || [];
+        const pendingLabels = [...new Set(Object.keys(results).filter(k => results[k] === null).map(k => PENDING_LABEL[k]))];
 
         const merged = [];
 
@@ -3130,6 +3178,18 @@
           ? (a, b) => a.distKm - b.distKm
           : (a, b) => (b.score - a.score) || (a.distKm - b.distKm));
         const finalItems = merged.slice(0, 40);
+
+        if (!isFinal) {
+          if (finalItems.length > 0) {
+            nearbyRenderedItems = finalItems;
+            renderNearbyCards(finalItems);
+            statusEl.innerHTML = `<div>지금까지 <strong>${finalItems.length}곳</strong> 찾았어요 · ${escapeHtml(pendingLabels.join('·'))} 결과를 더 불러오는 중...</div>`;
+            if (window.lucide) lucide.createIcons();
+          } else if (pendingLabels.length > 0) {
+            statusEl.textContent = `"${ctx.title}" 기준 ${cat} 장소를 통합 검색 중... (${pendingLabels.join('·')} 기다리는 중)`;
+          }
+          return;
+        }
         nearbyRenderedItems = finalItems;
 
         const apiWarnings = [];
@@ -3159,6 +3219,7 @@
           renderNearbyCards(finalItems);
         }
         if (window.lucide) lucide.createIcons();
+        }
       }
 
       function renderNearbyCards(items) {
@@ -3811,7 +3872,6 @@
 
         // External Places API Settings Modal Listeners
         function openApiSettingsModal() {
-          document.getElementById('input-kakao-key').value = state.apiKeys.kakao || '';
           document.getElementById('api-test-result').classList.add('hidden');
           updateApiStatusBadges();
           updateGoogleUsageLabel();
@@ -3954,63 +4014,15 @@
           if (e.target === this) closeApiPinModal();
         });
 
-        // Keep typed keys even when the window is closed with X or only tested.
-        // A non-empty field always overwrites; blanking a field only takes effect
-        // via [저장 및 적용] or [키 초기화], so a saved key is never lost by accident.
-        function persistTypedApiKeys() {
-          const kakao = document.getElementById('input-kakao-key').value.trim();
-          const next = { kakao: kakao || state.apiKeys.kakao || '' };
-          const changed = next.kakao !== (state.apiKeys.kakao || '');
-          if (changed) {
-            state.apiKeys = next;
-            saveApiKeys(state.apiKeys);
-            updateApiStatusBadges();
-          }
-          return changed;
-        }
-
         function closeApiSettingsModal() {
-          const changed = persistTypedApiKeys();
           document.getElementById('modal-api-settings').classList.add('hidden');
-          if (changed) {
-            showToast('입력한 API 키를 저장했어요.');
-            if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
-              fetchAndRenderNearbyRecommendations();
-            }
-          }
         }
 
-        document.getElementById('btn-test-api-keys').addEventListener('click', function () {
-          persistTypedApiKeys();
-          testApiConnections();
-        });
+        document.getElementById('btn-test-api-keys').addEventListener('click', testApiConnections);
         document.getElementById('btn-open-api-modal').addEventListener('click', requestApiSettingsAccess);
         document.getElementById('btn-nearby-api-config').addEventListener('click', requestApiSettingsAccess);
         document.getElementById('btn-close-api-modal').addEventListener('click', closeApiSettingsModal);
-        document.getElementById('btn-save-api-keys').addEventListener('click', function () {
-          state.apiKeys = {
-            kakao: document.getElementById('input-kakao-key').value.trim()
-          };
-          saveApiKeys(state.apiKeys);
-          updateApiStatusBadges();
-          document.getElementById('modal-api-settings').classList.add('hidden');
-          showToast('API 키 설정이 저장되었습니다.');
-          if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
-            fetchAndRenderNearbyRecommendations();
-          }
-        });
-        document.getElementById('btn-clear-api-keys').addEventListener('click', function () {
-          openConfirm('API 키 초기화', '이 브라우저에 저장된 카카오 API 키를 지울까요? 지운 키는 다시 입력해야 합니다. (Google 장소 검색은 공용 서버라 영향이 없어요.)', function () {
-            state.apiKeys = { kakao: '' };
-            saveApiKeys(state.apiKeys);
-            document.getElementById('input-kakao-key').value = '';
-            updateApiStatusBadges();
-            showToast('카카오 API 키를 지웠어요.');
-            if (!document.getElementById('modal-nearby-rec').classList.contains('hidden')) {
-              fetchAndRenderNearbyRecommendations();
-            }
-          }, '초기화');
-        });
+        document.getElementById('btn-done-api-modal').addEventListener('click', closeApiSettingsModal);
 
         // Confirm Modal
         document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
@@ -4026,6 +4038,7 @@
       window.addEventListener('DOMContentLoaded', function () {
         bindEvents();
         try { localStorage.removeItem('tripflow_google_usage_v1'); } catch (e) { /* old per-browser counter, no longer used */ }
+        cleanupOldBrowserKeys(false);
         updateApiStatusBadges();
         renderAll();
       });
