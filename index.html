@@ -149,6 +149,56 @@
       word-break: keep-all;
       overflow-wrap: anywhere;
     }
+    /* My location: blue dot, accuracy ring, map buttons */
+    .my-loc-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #1A73E8;
+      border: 3px solid #fff;
+      box-shadow: 0 0 0 1px rgba(26, 115, 232, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+    .my-loc-dot::after {
+      content: '';
+      position: absolute;
+      inset: -9px;
+      border-radius: 9999px;
+      border: 2px solid rgba(26, 115, 232, 0.45);
+      animation: myloc-pulse 2s ease-out infinite;
+    }
+    @keyframes myloc-pulse {
+      from { transform: scale(0.6); opacity: 1; }
+      to { transform: scale(1.4); opacity: 0; }
+    }
+    .my-loc-control .my-loc-btn {
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      color: #46576D;
+      border: 0;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .my-loc-control .my-loc-btn.is-on { color: #1A73E8; }
+    .my-loc-control .my-loc-btn.is-following { background: #1A73E8; color: #fff; }
+    .here-nearby-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 9999px;
+      background: #1F3A5F;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      border: 0;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(23, 36, 54, 0.3);
+    }
     .custom-pin {
       display: flex;
       align-items: center;
@@ -265,17 +315,6 @@
           <span id="share-dot" class="w-2 h-2 rounded-full shrink-0 bg-slate-300"></span>
         </button>
 
-        <button
-          id="btn-open-api-modal"
-          type="button"
-          title="카카오 · Google Places API 키 설정"
-          aria-label="API 설정"
-          class="inline-flex items-center gap-1 px-2.5 py-2 md:py-1.5 rounded-xl border border-white/20 text-blue-100 hover:bg-white/10 hover:text-white text-xs font-semibold transition"
-        >
-          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-          <span class="hidden lg:inline">API 설정</span>
-          <span id="header-api-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400"></span>
-        </button>
       </div>
     </div>
   </header>
@@ -345,23 +384,31 @@
       <!-- Day Filter & Map Action Bar -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div id="view-day-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0"></div>
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
           <a
             id="btn-open-google-maps-route"
             href="https://www.google.com/maps"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+            class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-2.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition whitespace-nowrap"
           >
-            <i data-lucide="navigation" class="w-4 h-4"></i>
-            <span>구글 지도 경로 열기</span>
+            <i data-lucide="navigation" class="w-4 h-4 shrink-0"></i>
+            <span class="sm:hidden">구글 경로</span><span class="hidden sm:inline">구글 지도 경로 열기</span>
           </a>
+          <button
+            id="btn-nearby-here"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-2.5 sm:py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition whitespace-nowrap"
+          >
+            <i data-lucide="locate-fixed" class="w-4 h-4 shrink-0"></i>
+            <span>내 주변 추천</span>
+          </button>
           <button
             id="btn-go-edit-quick"
             type="button"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition"
+            class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-2.5 sm:py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-semibold transition whitespace-nowrap"
           >
-            <i data-lucide="plus" class="w-4 h-4"></i>
+            <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
             <span>일정 추가</span>
           </button>
         </div>
@@ -815,11 +862,10 @@
             <option value="5000">반경 5km</option>
             <option value="10000">반경 10km</option>
           </select>
-          <button id="btn-nearby-api-config" type="button"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">
-            <i data-lucide="key-round" class="w-3 h-3"></i>
-            <span id="nearby-api-btn-label">API 키 연결</span>
-          </button>
+          <span id="nearby-api-status" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold">
+            <i data-lucide="plug" class="w-3 h-3"></i>
+            <span id="nearby-api-btn-label">연결 확인 중</span>
+          </span>
           <a id="nearby-gmaps-more" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"
             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition">
             <span>구글 지도</span>
@@ -2310,7 +2356,7 @@
           if (hasKakao && hasGoogle) nearbyLabel.textContent = '카카오·구글 연결됨';
           else if (hasKakao) nearbyLabel.textContent = '카카오 연결됨';
           else if (hasGoogle) nearbyLabel.textContent = 'Google 연결됨';
-          else nearbyLabel.textContent = 'API 키 연결';
+          else nearbyLabel.textContent = '오픈 지도로 검색';
         }
 
         const kBadge = document.getElementById('badge-kakao-status');
@@ -2755,6 +2801,7 @@
         leafletMap = L.map('route-map', { zoomControl: true }).setView([33.45, 126.55], 10);
         leafletTileLayer = createTileLayer(state.mapStyle).addTo(leafletMap);
         leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+        addMyLocationControls();
       }
 
       function applyMapTileStyle() {
@@ -2857,6 +2904,8 @@
           if (kept) {
             leafletMap.setView(kept.getLatLng(), Math.max(leafletMap.getZoom(), 14), { animate: false });
             kept.openPopup();
+          } else if (myLoc.following && myLoc.latlng) {
+            centerOnMyLocation(false);
           } else if (allPoints.length >= 2) {
             leafletMap.fitBounds(L.latLngBounds(allPoints), { padding: [40, 40], maxZoom: 15 });
           } else if (allPoints.length === 1) {
@@ -2880,6 +2929,7 @@
 
       function fitRouteOverview() {
         if (!leafletMap) return;
+        stopFollowingMe();
         const pts = Object.values(leafletMarkersById).map(m => m.getLatLng());
         if (pts.length >= 2) leafletMap.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
         else if (pts.length === 1) leafletMap.setView(pts[0], 13);
@@ -2889,6 +2939,7 @@
         const marker = leafletMarkersById[stopId];
         if (!leafletMap || !marker) return;
         if (mapCollapsed) setMapCollapsed(false);
+        stopFollowingMe();
         selectedStopId = stopId;
         markSelectedCard();
         leafletMap.setView(marker.getLatLng(), Math.max(leafletMap.getZoom(), 14), { animate: true });
@@ -3783,12 +3834,16 @@
         const titleEl = document.getElementById('nearby-rec-title');
         const subEl = document.getElementById('nearby-rec-subtitle');
 
-        badge.innerHTML = ctx.mode === 'stop'
-          ? '<i data-lucide="map-pin" class="w-3 h-3"></i><span>장소 주변 추천</span>'
-          : '<i data-lucide="route" class="w-3 h-3"></i><span>경로 전체 추천</span>';
+        badge.innerHTML = ctx.mode === 'here'
+          ? '<i data-lucide="locate-fixed" class="w-3 h-3"></i><span>내 위치 주변</span>'
+          : ctx.mode === 'stop'
+            ? '<i data-lucide="map-pin" class="w-3 h-3"></i><span>장소 주변 추천</span>'
+            : '<i data-lucide="route" class="w-3 h-3"></i><span>경로 전체 추천</span>';
         dayLabel.textContent = `Day ${ctx.dayNumber}`;
         titleEl.textContent = ctx.title;
-        subEl.textContent = ctx.mode === 'stop'
+        subEl.textContent = ctx.mode === 'here'
+          ? `지금 있는 곳 주변을 여러 지도 소스로 찾아 추천 장소와 대표 메뉴를 보여드려요. 고른 곳은 Day ${ctx.dayNumber} 끝에 추가돼요.`
+          : ctx.mode === 'stop'
           ? '이 장소 주변에서 여러 지도 소스를 통합 검색해 추천 장소와 대표 메뉴를 보여드립니다.'
           : `출발·중간·도착 지점(${ctx.points.length}곳) 경로 전체를 따라 주변 추천 장소와 메뉴를 통합 검색합니다.`;
 
@@ -5642,6 +5697,188 @@
       }
       // ==================== END SHARED SYNC ====================
 
+      // ==================== MY LOCATION (내 위치) ====================
+      // The phone's own position, used only on this device: a blue dot with its accuracy circle on the
+      // route map, and a "nearby from here" search. It is never saved or sent to the people sharing the trip.
+      const myLoc = { watchId: null, latlng: null, accuracy: 0, following: false, dot: null, ring: null, control: null, hereControl: null, waiters: [] };
+
+      function geoErrorMessage(err) {
+        if (!navigator.geolocation || !window.isSecureContext) return '이 화면에서는 위치를 쓸 수 없어요. https 주소로 열어 주세요.';
+        if (err && err.code === 1) return '위치 권한이 꺼져 있어요. 브라우저에서 이 사이트의 위치 사용을 허용해 주세요. (아이폰: 설정 > 개인정보 보호 및 보안 > 위치 서비스 > Safari 웹사이트)';
+        if (err && err.code === 3) return '위치를 찾는 데 오래 걸려요. 하늘이 보이는 곳에서 다시 눌러 주세요.';
+        return '지금 위치를 찾을 수 없어요. 잠시 후 다시 눌러 주세요.';
+      }
+
+      function updateMyLocationButton() {
+        const btn = myLoc.control && myLoc.control.getContainer().querySelector('button');
+        if (btn) {
+          const on = myLoc.watchId !== null;
+          btn.classList.toggle('is-on', on);
+          btn.classList.toggle('is-following', on && myLoc.following);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          const label = !on ? '내 위치 보기' : myLoc.following ? '내 위치 끄기' : '내 위치로 돌아가기';
+          btn.title = label;
+          btn.setAttribute('aria-label', label);
+        }
+        if (myLoc.hereControl) myLoc.hereControl.getContainer().classList.toggle('hidden', !(myLoc.latlng && myLoc.watchId !== null));
+      }
+
+      function drawMyLocation() {
+        if (!leafletMap || !myLoc.latlng) return;
+        if (!myLoc.dot) {
+          myLoc.ring = L.circle(myLoc.latlng, {
+            radius: myLoc.accuracy, color: '#1A73E8', weight: 1, opacity: 0.5, fillColor: '#1A73E8', fillOpacity: 0.12, interactive: false
+          }).addTo(leafletMap);
+          myLoc.dot = L.marker(myLoc.latlng, {
+            icon: L.divIcon({ className: '', html: '<div class="my-loc-dot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+            keyboard: false, zIndexOffset: 1000, title: '내 위치'
+          }).addTo(leafletMap);
+        } else {
+          myLoc.ring.setLatLng(myLoc.latlng).setRadius(myLoc.accuracy);
+          myLoc.dot.setLatLng(myLoc.latlng);
+        }
+      }
+
+      function centerOnMyLocation(animate) {
+        if (!leafletMap || !myLoc.latlng) return;
+        leafletMap.setView(myLoc.latlng, Math.max(leafletMap.getZoom(), 16), { animate: animate !== false });
+      }
+
+      function stopFollowingMe() {
+        if (!myLoc.following) return;
+        myLoc.following = false;
+        updateMyLocationButton();
+      }
+
+      function onMyPosition(pos) {
+        myLoc.latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        myLoc.accuracy = Math.min(Math.max(Number(pos.coords.accuracy) || 0, 5), 5000);
+        const first = !myLoc.dot;
+        drawMyLocation();
+        if (myLoc.following) centerOnMyLocation(!first);
+        updateMyLocationButton();
+        myLoc.waiters.splice(0).forEach(w => w.resolve(myLoc.latlng));
+      }
+
+      function onMyPositionError(err) {
+        const waiters = myLoc.waiters.splice(0);
+        if (myLoc.latlng) return;            // keep showing the last known spot
+        stopMyLocation();
+        if (waiters.length) waiters.forEach(w => w.reject(err));
+        else showToast(geoErrorMessage(err));
+      }
+
+      function startMyLocation() {
+        if (!navigator.geolocation || !window.isSecureContext) { showToast(geoErrorMessage(null)); return false; }
+        if (myLoc.watchId !== null) return true;
+        myLoc.following = true;
+        if (selectedStopId) clearStopSelection(false);
+        myLoc.watchId = navigator.geolocation.watchPosition(onMyPosition, onMyPositionError, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+        updateMyLocationButton();
+        return true;
+      }
+
+      function stopMyLocation() {
+        if (myLoc.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(myLoc.watchId);
+        myLoc.watchId = null;
+        myLoc.following = false;
+        myLoc.latlng = null;
+        if (myLoc.dot) { myLoc.dot.remove(); myLoc.ring.remove(); }
+        myLoc.dot = null;
+        myLoc.ring = null;
+        updateMyLocationButton();
+      }
+
+      // First tap: show me and follow me. After the map was moved: bring me back. While following: turn it off.
+      function onMyLocationButton() {
+        if (mapCollapsed) setMapCollapsed(false);
+        if (myLoc.watchId === null) { startMyLocation(); return; }
+        if (!myLoc.following) {
+          myLoc.following = true;
+          if (selectedStopId) clearStopSelection(false);
+          centerOnMyLocation(true);
+          updateMyLocationButton();
+          return;
+        }
+        stopMyLocation();
+      }
+
+      function getMyLocationOnce() {
+        if (myLoc.latlng && myLoc.watchId !== null) return Promise.resolve(myLoc.latlng);
+        return new Promise((resolve, reject) => {
+          if (!startMyLocation()) { reject(null); return; }
+          const timer = setTimeout(() => reject({ code: 3 }), 20000);
+          myLoc.waiters.push({
+            resolve: v => { clearTimeout(timer); resolve(v); },
+            reject: e => { clearTimeout(timer); reject(e); }
+          });
+        });
+      }
+
+      // Which day a place found "here" goes to: today if the trip is happening now, else the day on screen.
+      function dayForHere(trip) {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        if (trip.startDate && today >= trip.startDate && (!trip.endDate || today <= trip.endDate)) {
+          const n = Math.round((Date.parse(today) - Date.parse(trip.startDate)) / 86400000) + 1;
+          if (trip.days.some(d => d.dayNumber === n)) return n;
+        }
+        const shown = Number(state.viewSelectedDay);
+        if (state.viewSelectedDay !== 'all' && trip.days.some(d => d.dayNumber === shown)) return shown;
+        return trip.days[0] ? trip.days[0].dayNumber : 1;
+      }
+
+      async function openNearbyFromHere() {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        if (!(myLoc.latlng && myLoc.watchId !== null)) showToast('내 위치를 찾는 중이에요…');
+        let here;
+        try {
+          here = await getMyLocationOnce();
+        } catch (e) {
+          if (e !== null) showToast(geoErrorMessage(e));
+          return;
+        }
+        const dayNumber = dayForHere(trip);
+        const day = trip.days.find(d => d.dayNumber === dayNumber);
+        openNearbyRecommendModal({
+          mode: 'here',
+          dayNumber,
+          insertIndex: day ? day.stops.length : 0,
+          title: '내 위치 주변 추천',
+          points: [{ lat: here.lat, lng: here.lng }]
+        });
+      }
+
+      function addMyLocationControls() {
+        if (!leafletMap || myLoc.control) return;
+        const LocateControl = L.Control.extend({
+          options: { position: 'topright' },
+          onAdd() {
+            const box = L.DomUtil.create('div', 'leaflet-bar my-loc-control');
+            box.innerHTML = '<button type="button" class="my-loc-btn" aria-pressed="false" title="내 위치 보기" aria-label="내 위치 보기"><i data-lucide="locate-fixed" class="w-[18px] h-[18px]"></i></button>';
+            L.DomEvent.disableClickPropagation(box);
+            box.querySelector('button').addEventListener('click', onMyLocationButton);
+            return box;
+          }
+        });
+        const HereControl = L.Control.extend({
+          options: { position: 'bottomleft' },
+          onAdd() {
+            const box = L.DomUtil.create('div', 'hidden');
+            box.innerHTML = '<button type="button" class="here-nearby-btn"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>여기서 주변 추천</span></button>';
+            L.DomEvent.disableClickPropagation(box);
+            box.querySelector('button').addEventListener('click', openNearbyFromHere);
+            return box;
+          }
+        });
+        myLoc.control = new LocateControl().addTo(leafletMap);
+        myLoc.hereControl = new HereControl().addTo(leafletMap);
+        leafletMap.on('dragstart', stopFollowingMe);
+        if (window.lucide) lucide.createIcons();
+      }
+      // ==================== END MY LOCATION ====================
+
       // ==================== EVENT LISTENERS ====================
       function bindEvents() {
         // Trip title toggle dropdown
@@ -5726,14 +5963,14 @@
             const newStop = {
               id: 'stop-' + Date.now(),
               name: item.name,
-              time: '13:00',
+              time: ctx.mode === 'here' ? `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}` : '13:00',
               category: item.category,
               lat: item.lat,
               lng: item.lng,
               budget: item.budget || 0,
               transportMode: day.stops.length === 0 ? '출발지' : '도보',
               transportDuration: day.stops.length === 0 ? '' : '약 15분',
-              transportNote: ctx.mode === 'segment' ? '경로 경유 추가' : '주변 추천 추가',
+              transportNote: ctx.mode === 'segment' ? '경로 경유 추가' : ctx.mode === 'here' ? '내 위치 주변 추천 추가' : '주변 추천 추가',
               memo: `${item.menuTitle}: ${item.menus.join(', ')}`
             };
 
@@ -5792,6 +6029,7 @@
         });
 
         // Fit map bounds (also lets go of a selected stop)
+        document.getElementById('btn-nearby-here').addEventListener('click', openNearbyFromHere);
         document.getElementById('btn-fit-bounds').addEventListener('click', function () {
           const trip = getActiveTrip();
           if (!trip) return;
@@ -6428,6 +6666,11 @@
           if (!refreshApiPinLockState()) setTimeout(() => input.focus(), 30);
         }
 
+        function clearApiHash() {
+          if (location.hash !== '#api') return;
+          try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sandboxed */ }
+        }
+
         function closeApiPinModal() {
           clearTimeout(apiPinLockTimer);
           document.getElementById('input-api-pin').value = '';
@@ -6482,8 +6725,10 @@
         }
 
         document.getElementById('btn-test-api-keys').addEventListener('click', testApiConnections);
-        document.getElementById('btn-open-api-modal').addEventListener('click', requestApiSettingsAccess);
-        document.getElementById('btn-nearby-api-config').addEventListener('click', requestApiSettingsAccess);
+        // The settings window has no button in the app any more: the owner opens …/tripflow/#api (the PIN is still asked).
+        window.addEventListener('hashchange', function () {
+          if (location.hash === '#api') { clearApiHash(); requestApiSettingsAccess(); }
+        });
         document.getElementById('btn-close-api-modal').addEventListener('click', closeApiSettingsModal);
         document.getElementById('btn-done-api-modal').addEventListener('click', closeApiSettingsModal);
 
@@ -6505,8 +6750,10 @@
         updateApiStatusBadges();
         document.getElementById('expense-empty-mascot').innerHTML = mascotSvg('w-16 h-16');
         document.getElementById('share-mascot').innerHTML = mascotSvg('w-14 h-14');
+        const wantsApiSettings = location.hash === '#api';
         renderAll();
         initSync();
+        if (wantsApiSettings) { clearApiHash(); requestApiSettingsAccess(); }
       });
     })();
   </script>
