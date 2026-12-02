@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
   <title>TripFlow — 여행 스케쥴 &amp; 경로 플래너</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -28,10 +29,35 @@
       width: 100%;
       z-index: 1;
     }
-    @media (max-width: 640px) {
+    /* Phones & tablets: the route map stays pinned under the header while the schedule scrolls */
+    @media (max-width: 1023px) {
       #route-map {
-        height: 320px;
+        height: clamp(170px, 30vh, 280px);
       }
+    }
+    #route-map.map-collapsed {
+      height: 0 !important;
+    }
+    /* iOS zooms the page when an input is smaller than 16px — keep fields at 16px on phones */
+    @media (max-width: 767px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea {
+        font-size: 16px !important;
+      }
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .stop-card.is-selected {
+      border-color: #3b82f6;
+      background-color: #eff6ff;
+      box-shadow: 0 0 0 2px #3b82f6;
+    }
+    .break-keep {
+      word-break: keep-all;
+      overflow-wrap: anywhere;
     }
     .custom-pin {
       display: flex;
@@ -71,26 +97,26 @@
 
   <!-- Top Navigation Header -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
       <!-- Brand + Trip Title Dropdown Toggle -->
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 md:flex-initial">
         <div class="flex items-center gap-2 shrink-0">
           <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
             <i data-lucide="compass" class="w-5 h-5"></i>
           </div>
-          <span class="font-bold text-slate-900 tracking-tight hidden sm:inline">TripFlow</span>
+          <span class="font-bold text-slate-900 tracking-tight hidden lg:inline">TripFlow</span>
         </div>
 
-        <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+        <div class="h-6 w-px bg-slate-200 hidden lg:block"></div>
 
         <!-- Trip Selector Dropdown Toggle -->
-        <div class="relative min-w-0" id="trip-dropdown-wrapper">
+        <div class="relative min-w-0 flex-1 md:flex-initial" id="trip-dropdown-wrapper">
           <button
             id="trip-toggle-btn"
             type="button"
             aria-haspopup="listbox"
             aria-expanded="false"
-            class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 transition text-left max-w-[210px] sm:max-w-[300px] border border-slate-200/70"
+            class="w-full md:w-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 transition text-left md:max-w-[240px] lg:max-w-[300px] border border-slate-200/70"
           >
             <div class="min-w-0 flex-1">
               <div id="active-trip-title" class="text-sm font-semibold text-slate-900 truncate">제주도 2박 3일 힐링 여행</div>
@@ -103,7 +129,7 @@
           <div
             id="trip-dropdown-menu"
             role="listbox"
-            class="hidden absolute left-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
+            class="hidden absolute left-0 mt-2 w-[min(20rem,calc(100vw-4.5rem))] bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
           >
             <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">내 여행 목록</div>
             <div id="trip-dropdown-list" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
@@ -123,49 +149,60 @@
 
       <!-- Page Switcher (View vs Write/Edit) & Settings -->
       <div class="flex items-center gap-2 shrink-0">
-        <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70" aria-label="페이지 전환">
-          <button
-            id="nav-view-btn"
-            type="button"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-600 shadow-sm"
-          >
+        <nav class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70" aria-label="페이지 전환">
+          <button id="nav-view-btn" data-nav-page="view" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition bg-white text-blue-600 shadow-sm">
             <i data-lucide="map" class="w-4 h-4"></i>
             <span>일정 보기</span>
           </button>
-          <button
-            id="nav-edit-btn"
-            type="button"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900"
-          >
+          <button id="nav-edit-btn" data-nav-page="edit" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900">
             <i data-lucide="pencil-line" class="w-4 h-4"></i>
             <span>작성 · 편집</span>
           </button>
-
+          <button id="nav-expense-btn" data-nav-page="expense" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+            <i data-lucide="wallet" class="w-4 h-4"></i>
+            <span>경비 정리</span>
+          </button>
         </nav>
 
         <button
           id="btn-open-api-modal"
           type="button"
           title="카카오 · Google Places API 키 설정"
-          class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 text-xs font-semibold transition"
+          aria-label="API 설정"
+          class="inline-flex items-center gap-1 px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 text-xs font-semibold transition"
         >
           <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">API 설정</span>
+          <span class="hidden lg:inline">API 설정</span>
           <span id="header-api-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500"></span>
         </button>
       </div>
     </div>
   </header>
 
+  <!-- Phone bottom tab bar -->
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom" aria-label="페이지 전환">
+    <div class="grid grid-cols-3 h-14">
+      <button type="button" data-nav-page="view" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition">
+        <i data-lucide="map" class="w-5 h-5"></i><span>일정 보기</span>
+      </button>
+      <button type="button" data-nav-page="edit" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition">
+        <i data-lucide="pencil-line" class="w-5 h-5"></i><span>작성 · 편집</span>
+      </button>
+      <button type="button" data-nav-page="expense" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition">
+        <i data-lucide="wallet" class="w-5 h-5"></i><span>경비 정리</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-6">
 
     <!-- ==================== VIEW PAGE ==================== -->
     <section id="page-view" class="space-y-6">
       <!-- Trip Hero Summary Card -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div class="space-y-1">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="space-y-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <span id="view-trip-destination" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
                 <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
@@ -178,7 +215,7 @@
           </div>
 
           <!-- Summary Stats -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5 shrink-0">
             <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
               <div class="text-[11px] font-medium text-slate-500">여행 일수</div>
               <div id="stat-days" class="text-lg font-bold text-slate-900">3일</div>
@@ -193,8 +230,12 @@
             </div>
             <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
               <div class="text-[11px] font-medium text-slate-500">예상 경비</div>
-              <div id="stat-budget" class="text-lg font-bold text-blue-600">₩0</div>
+              <div id="stat-budget" class="text-lg font-bold text-blue-600 tabular-nums">₩0</div>
             </div>
+            <button id="stat-spent-tile" type="button" data-nav-page="expense" class="col-span-2 sm:col-span-1 text-left bg-emerald-50/70 hover:bg-emerald-50 rounded-xl px-3.5 py-2.5 border border-emerald-200/70 transition">
+              <div class="flex items-center justify-between text-[11px] font-medium text-emerald-700"><span>실제 사용</span><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></div>
+              <div id="stat-spent" class="text-lg font-bold text-emerald-700 tabular-nums">₩0</div>
+            </button>
           </div>
         </div>
       </div>
@@ -224,36 +265,42 @@
         </div>
       </div>
 
-      <!-- Map + Timeline Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <!-- Map Panel -->
-        <div class="lg:col-span-7 space-y-4">
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i data-lucide="map-pinned" class="w-4 h-4 text-blue-600"></i>
-                <span class="text-sm font-bold text-slate-900">날짜별 여행 경로 지도</span>
-                <div id="map-style-switcher" class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 text-[11px] font-semibold">
-                  <button type="button" data-map-style="google-street" class="px-2 py-0.5 rounded-md transition bg-white text-blue-600 shadow-xs">구글 지도</button>
-                  <button type="button" data-map-style="google-hybrid" class="px-2 py-0.5 rounded-md transition text-slate-600 hover:text-slate-900">구글 위성</button>
-                  <button type="button" data-map-style="esri-street" class="px-2 py-0.5 rounded-md transition text-slate-600 hover:text-slate-900">기본 지도</button>
-                </div>
+      <!-- Map + Timeline: phones/tablets = map pinned on top, schedule, checklist; desktop = map|schedule columns -->
+      <div class="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        <div class="contents lg:block lg:col-span-7 lg:space-y-4">
+          <!-- Map Panel -->
+          <div id="route-map-card" class="order-1 sticky top-16 z-20 lg:static lg:z-auto bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="map-pinned" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                <span class="text-sm font-bold text-slate-900 whitespace-nowrap"><span class="sm:hidden">경로 지도</span><span class="hidden sm:inline">날짜별 여행 경로 지도</span></span>
+                <div id="map-legend" class="hidden sm:flex flex-wrap items-center gap-2 text-xs"></div>
               </div>
-              <div id="map-legend" class="flex flex-wrap items-center gap-2 text-xs"></div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div id="map-style-switcher" class="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 text-[11px] font-semibold whitespace-nowrap">
+                  <button type="button" data-map-style="google-street" class="px-2 py-0.5 rounded-md transition bg-white text-blue-600 shadow-xs">지도</button>
+                  <button type="button" data-map-style="google-hybrid" class="px-2 py-0.5 rounded-md transition text-slate-600 hover:text-slate-900">위성</button>
+                  <button type="button" data-map-style="esri-street" class="px-2 py-0.5 rounded-md transition text-slate-600 hover:text-slate-900">기본</button>
+                </div>
+                <button id="btn-fit-bounds" type="button" title="전체 경로 맞추기" aria-label="전체 경로 맞추기" class="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition">
+                  <i data-lucide="scan" class="w-4 h-4"></i>
+                </button>
+                <button id="btn-toggle-map" type="button" title="지도 접기" aria-label="지도 접기" aria-expanded="true" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+                  <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                </button>
+              </div>
             </div>
 
             <!-- Leaflet Map Container -->
             <div id="route-map"></div>
 
-
-            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>핀을 클릭하면 장소·이동 정보를 볼 수 있고, 오른쪽 일정 카드를 누르면 해당 위치로 이동합니다.</span>
-              <button id="btn-fit-bounds" type="button" class="text-blue-600 font-semibold hover:underline">전체 경로 맞추기</button>
+            <div class="hidden sm:flex px-4 py-2.5 bg-slate-50 border-t border-slate-100 items-center justify-between gap-2 text-xs text-slate-500">
+              <span>일정 카드를 누르면 지도에서 크게 보여주고, 한 번 더 누르면 선택이 풀려요.</span>
             </div>
           </div>
 
           <!-- Travel Checklist Card -->
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+          <div class="order-3 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
             <div class="flex items-center justify-between mb-3">
               <div class="flex items-center gap-2">
                 <i data-lucide="check-square" class="w-4 h-4 text-emerald-600"></i>
@@ -266,8 +313,8 @@
         </div>
 
         <!-- Timeline Panel -->
-        <div class="lg:col-span-5 space-y-4">
-          <div id="view-timeline-container" class="space-y-5"></div>
+        <div class="order-2 lg:col-span-5 space-y-4 min-w-0">
+          <div id="view-timeline-container" class="space-y-4 sm:space-y-5"></div>
         </div>
       </div>
     </section>
@@ -275,7 +322,7 @@
     <!-- ==================== WRITE / EDIT PAGE ==================== -->
     <section id="page-edit" class="hidden space-y-6">
       <!-- Trip Metadata & Backup Controls -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <i data-lucide="folder-pen" class="w-5 h-5 text-blue-600"></i>
@@ -285,6 +332,10 @@
             <button id="btn-edit-new-trip" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>새 여행 추가</span>
+            </button>
+            <button id="btn-edit-copy-trip" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>여행 복사하기</span>
             </button>
             <button id="btn-export-json" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -332,9 +383,9 @@
       </div>
 
       <!-- Day Management & Place/Transport Editor -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         <!-- Left: Place & Transportation Form -->
-        <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
+        <div class="lg:col-span-6 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
           <!-- Day Tabs -->
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div id="edit-day-tabs" class="flex flex-wrap items-center gap-1.5"></div>
@@ -351,10 +402,10 @@
           </div>
 
           <!-- Day Title Input -->
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 min-w-0">
             <label for="edit-day-label" class="text-xs font-semibold text-slate-600 shrink-0">날짜 소제목</label>
-            <input id="edit-day-label" type="text" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="예: 서쪽 해안 드라이브" />
-            <button id="btn-save-day-label" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">적용</button>
+            <input id="edit-day-label" type="text" class="flex-1 min-w-0 w-full px-3 py-1.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="예: 서쪽 해안 드라이브" />
+            <button id="btn-save-day-label" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">적용</button>
           </div>
 
           <!-- Add / Edit Stop Form -->
@@ -427,18 +478,18 @@
 
             <!-- Location Picker with Map Search -->
             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                   <i data-lucide="search" class="w-4 h-4 text-blue-600"></i>
                   <span>지도 장소 검색 및 위치 선택</span>
                 </div>
-                <span class="text-[11px] text-slate-500">검색하거나 지도를 직접 클릭하세요</span>
+                <span class="text-[11px] text-slate-500">검색하거나 지도를 직접 누르세요</span>
               </div>
 
               <!-- Search Input Row -->
               <div class="space-y-2">
                 <div class="flex gap-2">
-                  <div class="relative flex-1">
+                  <div class="relative flex-1 min-w-0">
                     <input
                       id="input-map-search"
                       type="text"
@@ -497,14 +548,14 @@
         </div>
 
         <!-- Right: Current Day Stops List & Checklist Editor -->
-        <div class="lg:col-span-6 space-y-6">
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
+        <div class="lg:col-span-6 min-w-0 space-y-4 sm:space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
                 <h3 id="edit-stops-list-title" class="text-sm font-bold text-slate-900">Day 1 등록된 장소</h3>
                 <p class="text-xs text-slate-500">순서를 바꾸거나 클릭해서 수정할 수 있습니다.</p>
               </div>
-              <button id="btn-preview-in-view" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition">
+              <button id="btn-preview-in-view" type="button" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition">
                 <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                 <span>지도에서 보기</span>
               </button>
@@ -513,13 +564,13 @@
           </div>
 
           <!-- Checklist Editor -->
-          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-3">
             <div class="flex items-center gap-2">
               <i data-lucide="list-checks" class="w-4 h-4 text-emerald-600"></i>
               <h3 class="text-sm font-bold text-slate-900">준비물 체크리스트 관리</h3>
             </div>
             <form id="checklist-form" class="flex gap-2">
-              <input id="input-checklist-item" type="text" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="예: 여권, 보조배터리, 렌터카 면허증" />
+              <input id="input-checklist-item" type="text" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="예: 여권, 보조배터리, 렌터카 면허증" />
               <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">추가</button>
             </form>
             <div id="edit-checklist-list" class="space-y-2"></div>
@@ -528,14 +579,111 @@
       </div>
     </section>
 
+    <!-- ==================== EXPENSE SUMMARY PAGE ==================== -->
+    <section id="page-expense" class="hidden space-y-4 sm:space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <i data-lucide="wallet" class="w-5 h-5 text-emerald-600"></i>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">여행 경비 정리</h2>
+            </div>
+            <p id="expense-trip-label" class="mt-0.5 text-xs text-slate-500 break-keep"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-add-extra-expense" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>일정 외 지출 추가</span>
+            </button>
+            <button id="btn-export-expense-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span>엑셀(CSV) 내보내기</span>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
+          <div class="col-span-2 lg:col-span-1 rounded-xl px-3.5 py-3 bg-emerald-50/70 border border-emerald-200/70">
+            <div class="text-[11px] font-medium text-emerald-700">총 사용 금액</div>
+            <div id="exp-total" class="text-2xl font-bold text-emerald-700 tabular-nums">₩0</div>
+            <div id="exp-count" class="text-[11px] text-emerald-700/80"></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
+            <div class="text-[11px] font-medium text-slate-500">예상 경비</div>
+            <div id="exp-budget" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
+            <div id="exp-diff" class="text-[11px] font-semibold"></div>
+          </div>
+          <div class="rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
+            <div class="text-[11px] font-medium text-slate-500">하루 평균</div>
+            <div id="exp-per-day" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
+            <div id="exp-days" class="text-[11px] text-slate-500"></div>
+          </div>
+          <div class="col-span-2 lg:col-span-1 rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-medium text-slate-500">1인당</div>
+              <div class="inline-flex items-center gap-1" role="group" aria-label="인원 수">
+                <button id="btn-people-minus" type="button" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold" aria-label="인원 줄이기">−</button>
+                <span id="exp-people" class="min-w-[2.5rem] text-center text-xs font-bold text-slate-700">1명</span>
+                <button id="btn-people-plus" type="button" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold" aria-label="인원 늘리기">+</button>
+              </div>
+            </div>
+            <div id="exp-per-person" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="expense-empty" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+        <div class="w-10 h-10 mx-auto rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+        </div>
+        <p class="text-sm font-semibold text-slate-700">아직 기록된 사용 금액이 없어요.</p>
+        <p class="text-xs text-slate-500 break-keep">'일정 보기'에서 각 일정의 <strong>사용 금액</strong>을 눌러 금액을 적거나 영수증 사진을 올려 보세요.<br />항공권·렌터카처럼 일정과 상관없는 지출은 위의 '일정 외 지출 추가'로 넣을 수 있어요.</p>
+      </div>
+
+      <div id="expense-charts" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">카테고리별</h3>
+            <span class="text-[11px] text-slate-500">원화 환산 기준</span>
+          </div>
+          <div id="exp-by-category" class="space-y-3"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">날짜별</h3>
+            <span class="text-[11px] text-slate-500">예상 경비와 비교</span>
+          </div>
+          <div id="exp-by-day" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div id="expense-currency-card" class="hidden bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-2">
+        <h3 class="text-sm font-bold text-slate-900">통화별</h3>
+        <div id="exp-by-currency" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div id="expense-detail-card" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">상세 내역</h3>
+          <span class="text-[11px] text-slate-500">항목을 누르면 수정할 수 있어요</span>
+        </div>
+        <div id="exp-detail" class="space-y-3"></div>
+      </div>
+
+      <p class="text-[11px] text-slate-400 leading-relaxed break-keep">
+        외화는 기록할 때의 환율로 원화로 바꿔 합계를 냅니다(카드 청구 금액과 조금 다를 수 있어요).
+        환율: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" class="underline">Rates By Exchange Rate API</a> ·
+        사용 금액은 이 브라우저에 저장되며 '백업 내보내기'에 함께 담깁니다(영수증 사진은 이 기기에만 남아요).
+      </p>
+    </section>
+
   </main>
 
 
   <!-- Contextual Nearby / Route Recommendation Modal -->
-  <div id="modal-nearby-rec" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="modal-nearby-rec" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-5">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl max-w-3xl w-full max-h-[92vh] sm:max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
       <!-- Modal Header -->
-      <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-50/70">
+      <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-50/70">
         <div class="space-y-1 min-w-0">
           <div class="flex items-center gap-2">
             <span id="nearby-rec-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
@@ -553,9 +701,9 @@
       </div>
 
       <!-- Category & Radius Controls -->
-      <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
-        <div id="nearby-cat-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
-        <div class="flex items-center gap-2 shrink-0">
+      <div class="px-4 sm:px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
+        <div id="nearby-cat-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full"></div>
+        <div class="flex flex-wrap items-center gap-2">
           <select id="nearby-sort-select" aria-label="정렬 방식" class="text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
             <option value="score">추천순</option>
             <option value="distance">가까운 순</option>
@@ -581,13 +729,100 @@
       </div>
 
       <!-- Status & Results Body -->
-      <div class="flex-1 overflow-y-auto p-5 space-y-3 bg-slate-50/40">
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/40 safe-bottom">
         <div id="nearby-rec-status" class="text-xs text-slate-500"></div>
         <div id="nearby-rec-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </div>
     </div>
   </div>
 
+
+
+  <!-- Actual Spending (per stop / extra) Modal -->
+  <div id="modal-expense" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-5">
+    <div class="bg-white w-full sm:max-w-lg max-h-[92vh] rounded-t-2xl sm:rounded-2xl flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3 bg-emerald-50/50">
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+              <i data-lucide="wallet" class="w-3 h-3"></i><span>실제 사용 금액</span>
+            </span>
+            <span id="expense-modal-day" class="text-xs font-semibold text-slate-500"></span>
+          </div>
+          <h3 id="expense-modal-title" class="text-base font-bold text-slate-900 break-keep">사용 금액</h3>
+        </div>
+        <button id="btn-close-expense" type="button" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition shrink-0" aria-label="닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 safe-bottom">
+        <div id="expense-list" class="space-y-2"></div>
+
+        <form id="expense-form" class="rounded-2xl border border-slate-200 p-3.5 space-y-3" autocomplete="off">
+          <div class="flex items-center justify-between">
+            <h4 id="expense-form-title" class="text-sm font-bold text-slate-900">새로 기록하기</h4>
+            <button id="btn-expense-cancel-edit" type="button" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800">수정 취소</button>
+          </div>
+
+          <label id="receipt-pick" class="flex items-center justify-center gap-2 w-full py-3 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-800 text-sm font-bold cursor-pointer transition">
+            <i data-lucide="camera" class="w-5 h-5"></i>
+            <span>영수증 사진으로 자동 입력</span>
+            <input id="input-receipt-file" type="file" accept="image/*" class="hidden" />
+          </label>
+          <div id="receipt-box" class="hidden flex items-start gap-3 rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+            <img id="receipt-thumb" alt="영수증 미리보기" class="w-16 h-20 object-cover rounded-lg border border-slate-200 bg-white shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div id="receipt-status" class="text-xs text-slate-600 leading-relaxed" aria-live="polite"></div>
+              <div id="receipt-candidates" class="hidden flex flex-wrap gap-1.5"></div>
+              <button id="btn-receipt-remove" type="button" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600">사진 빼기</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-[1fr_auto] gap-2">
+            <div>
+              <label for="input-expense-amount" class="block text-xs font-semibold text-slate-600 mb-1">금액</label>
+              <input id="input-expense-amount" type="text" inputmode="decimal" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-base font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="0" />
+            </div>
+            <div>
+              <label for="input-expense-currency" class="block text-xs font-semibold text-slate-600 mb-1">통화</label>
+              <select id="input-expense-currency" class="px-2 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+            </div>
+          </div>
+          <div id="expense-krw-row" class="hidden rounded-xl bg-emerald-50/60 border border-emerald-100 px-3 py-2 space-y-1">
+            <div class="flex items-center gap-2">
+              <label for="input-expense-krw" class="text-xs font-semibold text-emerald-800 shrink-0">원화로</label>
+              <input id="input-expense-krw" type="text" inputmode="numeric" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-sm font-semibold tabular-nums bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="자동 계산" />
+            </div>
+            <p id="expense-rate-note" class="text-[11px] text-emerald-800/80"></p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="input-expense-category" class="block text-xs font-semibold text-slate-600 mb-1">분류</label>
+              <select id="input-expense-category" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+            </div>
+            <div id="expense-day-field" class="hidden">
+              <label for="input-expense-day" class="block text-xs font-semibold text-slate-600 mb-1">날짜</label>
+              <select id="input-expense-day" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+            </div>
+            <div id="expense-memo-field">
+              <label for="input-expense-memo" class="block text-xs font-semibold text-slate-600 mb-1">메모</label>
+              <input id="input-expense-memo" type="text" maxlength="60" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: 점심, 기념품" />
+            </div>
+          </div>
+          <button id="btn-expense-submit" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">기록하기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt photo viewer -->
+  <div id="modal-receipt-view" class="hidden fixed inset-0 z-[60] bg-slate-900/80 flex items-center justify-center p-4">
+    <button id="btn-close-receipt-view" type="button" class="absolute top-3 right-3 p-2 rounded-full bg-white/90 text-slate-700" aria-label="닫기">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <img id="receipt-view-img" alt="영수증" class="max-w-full max-h-full rounded-xl shadow-2xl bg-white" />
+  </div>
 
   <!-- API Settings PIN Lock Modal -->
   <div id="modal-api-pin" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -616,7 +851,7 @@
 
   <!-- External Places API Key Settings Modal -->
   <div id="modal-api-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="key-round" class="w-5 h-5 text-blue-600"></i>
@@ -646,6 +881,14 @@
           <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">키 입력 없이 공용 서버로 연결돼요. 가족·친구 누가 어느 기기에서 검색하든 호출 수를 한곳에서 세고, 한 달 <strong>1,000회</strong>가 넘으면 Google 없이 검색합니다.</p>
           <p id="gplaces-usage" class="mt-1 text-[10px] text-slate-500"></p>
         </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>영수증 인식 (Google Vision)</span>
+            <span id="badge-ocr-status" class="text-[10px] font-bold text-slate-400">확인 중</span>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-500 leading-relaxed">한국어·외국어 영수증의 합계와 통화를 읽어요. 가족·친구 누가 올리든 한 달 <strong>500장</strong>까지 공용 서버로 읽고(무료 범위), 넘으면 기기 안에서 읽습니다.</p>
+          <p id="ocr-usage" class="mt-1 text-[10px] text-slate-500"></p>
+        </div>
       </div>
       <div id="api-test-result" class="hidden rounded-xl p-3 text-xs leading-relaxed border"></div>
       <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
@@ -668,11 +911,395 @@
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+  <div id="toast" class="hidden fixed bottom-20 left-3 right-3 md:left-auto md:bottom-5 md:right-5 z-[70] bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
     <span id="toast-message">저장되었습니다.</span>
   </div>
 
+  <script>
+    // ==================== RECEIPT READER (OCR words -> total amount + currency) ====================
+    // Input: words from Google Vision (or on-device OCR) as [text, x0,y0, x1,y1, x2,y2, x3,y3]
+    // (corners in reading order), the full text, the detected language, and a currency hint.
+    // Works for Korean and foreign receipts: rows are rebuilt from word boxes (so "합계 ...... 12,000"
+    // stays on one line even when the label and the number are far apart), then every amount on the
+    // receipt is scored by the words on its row (합계 / 合計 / TOTAL / ยอดรวม / Tổng cộng / Summe ...).
+    (function (root) {
+      'use strict';
+
+      const CURRENCY_DIGITS = {
+        KRW: 0, JPY: 0, VND: 0, IDR: 0, TWD: 0, HUF: 0, MNT: 0, CLP: 0, ISK: 0, KHR: 0, LAK: 0,
+        USD: 2, EUR: 2, CNY: 2, HKD: 2, THB: 2, PHP: 2, SGD: 2, MYR: 2, AUD: 2, NZD: 2, GBP: 2,
+        CAD: 2, CHF: 2, MOP: 2, TRY: 2, AED: 2, CZK: 2, PLN: 2, DKK: 2, SEK: 2, NOK: 2, INR: 2, MXN: 2
+      };
+
+      // Explicit currency marks, longest first so "NT$" wins over "$".
+      const CURRENCY_MARKS = [
+        ['US$', 'USD'], ['NT$', 'TWD'], ['HK$', 'HKD'], ['MOP$', 'MOP'], ['NZ$', 'NZD'], ['MX$', 'MXN'],
+        ['S$', 'SGD'], ['A$', 'AUD'], ['C$', 'CAD'], ['RM', 'MYR'], ['Rp', 'IDR'],
+        ['₩', 'KRW'], ['￦', 'KRW'], ['円', 'JPY'], ['€', 'EUR'], ['£', 'GBP'], ['฿', 'THB'], ['บาท', 'THB'],
+        ['₫', 'VND'], ['₱', 'PHP'], ['₹', 'INR'], ['₺', 'TRY'], ['₮', 'MNT'], ['Kč', 'CZK'], ['zł', 'PLN'],
+        ['元', 'CNY'], ['¥', 'YEN'], ['￥', 'YEN'], ['$', 'DOLLAR']
+      ];
+      const CURRENCY_CODES = Object.keys(CURRENCY_DIGITS).concat(['RMB', 'NTD', 'VNĐ', 'VNDĐ']);
+
+      // ---- keyword tables (matched on lower-cased text with spaces removed) ----
+      const STRONG = [
+        '결제금액', '결제할금액', '결제하실금액', '받을금액', '받으실금액', '청구금액', '총결제금액', '총금액', '총액',
+        '합계금액', '총합계', '판매총액', '승인금액', '이용금액', '결제총액', '카드결제금액', '최종결제',
+        '合計', '合计', '総合計', 'お会計', 'ご請求額', 'ご請求金額', 'お支払金額', 'お支払い金額', 'お買上合計', 'お買上計',
+        '税込合計', '領収金額', '請求金額', '總計', '总计', '應付', '应付', '實付', '实付', '總額', '总额', '合計金額',
+        '應收', '应收', '消費金額', '消费金额',
+        'grandtotal', 'totaldue', 'amountdue', 'balancedue', 'totalamount', 'amounttopay', 'totaltopay',
+        'totalpayable', 'nettotal', 'totalincl', 'totalttc', 'netàpayer', 'netapayer', 'montantttc', 'àpayer',
+        'gesamtbetrag', 'gesamtsumme', 'zuzahlen', 'endbetrag', 'summe', 'totale', 'importototale', 'totalapagar',
+        'importetotal', 'valortotal', 'totalbayar', 'jumlahbayar', 'grandtotaal', 'totaalbedrag', 'yhteensä',
+        'ยอดรวม', 'รวมทั้งสิ้น', 'รวมเงิน', 'ยอดสุทธิ', 'ยอดชำระ', 'จำนวนเงินรวม',
+        'tổngcộng', 'tổngtiền', 'tổngthanhtoán', 'cầnthanhtoán', 'phảitrả', 'kháchphảitrả', 'thanhtoán', 'tổngsốtiền',
+        'итого', 'toplam', 'celkem', 'razem', 'σύνολο', 'kabuuan'
+      ];
+      const WEAK = ['합계', 'total', 'tổng', 'รวม', 'montant', 'importe', 'betrag', 'amount', 'gesamt', 'jumlah', 'totaal', 'totalt', '計'];
+      const PAY = [
+        '신용카드', '카드결제', '신용승인', '체크카드', 'visa', 'master', 'mastercard', 'amex', 'jcb', 'unionpay', 'credit', 'debit',
+        'クレジット', '電子マネー', 'paypay', 'suica', 'alipay', 'wechat', '支付宝', '微信', '刷卡', '信用卡', 'thẻ', 'บัตร', 'karte', 'carte'
+      ];
+      const NEGATIVE = [
+        '소계', '공급가', '공급대가', '부가세', '부가가치세', '세액', '과세물품', '면세물품', '봉사료', '거스름', '잔돈', '받은금액', '받은돈',
+        '현금영수증', '포인트', '적립', '할인', '쿠폰', '카드번호', '승인번호', '사업자', '등록번호', '가맹점', '전화', '단가', '수량',
+        '小計', '小计', '内税', '外税', '消費税', '税額', '税率', '対象', 'お預り', 'お預かり', '預り', 'お釣り', 'おつり', '釣銭', 'ポイント',
+        '割引', '値引', '找零', '找赎', '找續', '收款', '现金', '現金', '收到', '折扣', '优惠', '優惠', '税额', '稅額',
+        'subtotal', 'sub-total', 'subtot', 'servicecharge', 'gratuity', 'tendered', 'received', 'discount', 'savings', 'points',
+        'rounding', 'zwischensumme', 'mwst', 'ust.', 'gegeben', 'rückgeld', 'wechselgeld', 'rendu', 'monnaie', 'tva', 'iva',
+        'cambio', 'kembalian', 'tunai', 'tiềnthối', 'tiềnthừa', 'tiềnkhách', 'giảmgiá', 'thuế', 'เงินทอน', 'เงินสด', 'ส่วนลด', 'ภาษี',
+        'ราคาก่อน', 'รับเงิน'
+      ];
+      // Short Latin words that must match as whole words (so "taxi" or "cashew" do not count).
+      const NEGATIVE_WORDS = /\b(tax|vat|gst|hst|pst|tip|tips|cash|change|bar|qty|items?|tel|fax|phone|no\.?|card\s*no|auth|approval)\b/i;
+      const COUNT_AFTER = /^\s*(점|개|個|件|点|點|ea|pcs?|items?|x\b)/i;
+
+      function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
+      function hasAny(n, list) { return list.some(k => n.includes(k)); }
+
+      // ---- geometry: words -> straight rows ----
+      function toBoxes(words) {
+        const boxes = [];
+        const angles = [];
+        (words || []).forEach(w => {
+          if (!w || !w[0]) return;
+          const t = String(w[0]);
+          const p = [[+w[1] || 0, +w[2] || 0], [+w[3] || 0, +w[4] || 0], [+w[5] || 0, +w[6] || 0], [+w[7] || 0, +w[8] || 0]];
+          boxes.push({ t, p });
+          const dx = p[1][0] - p[0][0], dy = p[1][1] - p[0][1];
+          if (t.length >= 2 && (dx || dy)) angles.push(Math.atan2(dy, dx));
+        });
+        angles.sort((a, b) => a - b);
+        const ang = angles.length ? angles[Math.floor(angles.length / 2)] : 0;
+        const c = Math.cos(-ang), s = Math.sin(-ang);
+        return boxes.map(b => {
+          const q = b.p.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+          const xs = q.map(v => v[0]), ys = q.map(v => v[1]);
+          const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+          return { t: b.t, x0, x1, y0, y1, cy: (y0 + y1) / 2, h: Math.max(1, y1 - y0) };
+        });
+      }
+
+      function groupRows(words) {
+        const boxes = toBoxes(words).sort((a, b) => a.cy - b.cy);
+        if (!boxes.length) return [];
+        const hs = boxes.map(b => b.h).sort((a, b) => a - b);
+        const medH = hs[Math.floor(hs.length / 2)] || 10;
+        const rows = [];
+        boxes.forEach(b => {
+          let best = null, bestOv = 0;
+          for (let i = Math.max(0, rows.length - 4); i < rows.length; i++) {
+            const r = rows[i];
+            const ov = Math.min(r.y1, b.y1) - Math.max(r.y0, b.y0);
+            const ratio = ov / Math.min(r.h, b.h, medH * 1.6);
+            if (ratio > bestOv) { bestOv = ratio; best = r; }
+          }
+          if (best && bestOv >= 0.45) {
+            best.items.push(b);
+            best.y0 = Math.min(best.y0, b.y0); best.y1 = Math.max(best.y1, b.y1);
+            best.cy = (best.cy * (best.items.length - 1) + b.cy) / best.items.length;
+            best.h = Math.min(best.y1 - best.y0, medH * 2);
+          } else {
+            rows.push({ items: [b], y0: b.y0, y1: b.y1, cy: b.cy, h: b.h });
+          }
+        });
+        rows.sort((a, b) => a.cy - b.cy);
+        return rows.map(r => {
+          r.items.sort((a, b) => a.x0 - b.x0);
+          let text = '';
+          r.items.forEach((b, i) => {
+            if (i > 0) {
+              const prev = r.items[i - 1];
+              const gap = b.x0 - prev.x1;
+              text += gap > Math.min(prev.h, b.h) * 0.22 ? ' ' : '';
+            }
+            text += b.t;
+          });
+          return { text, y: r.cy, h: r.h };
+        });
+      }
+
+      // ---- numbers ----
+      function parseNumber(raw) {
+        let s = String(raw || '').replace(/[^\d.,']/g, '');
+        if (!s || !/\d/.test(s)) return null;
+        s = s.replace(/'/g, '').replace(/^[.,]+|[.,]+$/g, '');
+        if (!s) return null;
+        const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+        let intPart = s, frac = '', grouped = false;
+        if (lastDot >= 0 && lastComma >= 0) {
+          const dec = lastDot > lastComma ? '.' : ',';
+          const thou = dec === '.' ? ',' : '.';
+          const i = s.lastIndexOf(dec);
+          intPart = s.slice(0, i); frac = s.slice(i + 1);
+          const groups = intPart.split(thou);
+          if (!/^\d{1,3}$/.test(groups[0]) || !groups.slice(1).every(g => /^\d{3}$/.test(g)) || !/^\d{1,2}$/.test(frac)) return null;
+          intPart = groups.join(''); grouped = true;
+        } else if (lastDot >= 0 || lastComma >= 0) {
+          const sep = lastDot >= 0 ? '.' : ',';
+          const parts = s.split(sep);
+          if (parts.length > 2) {
+            if (!/^\d{1,3}$/.test(parts[0]) || !parts.slice(1).every(g => /^\d{3}$/.test(g))) return null;
+            intPart = parts.join(''); grouped = true;
+          } else if (/^\d{3}$/.test(parts[1]) && /^\d{1,3}$/.test(parts[0])) {
+            intPart = parts[0] + parts[1]; grouped = true;
+          } else if (/^\d{1,2}$/.test(parts[1]) && /^\d+$/.test(parts[0])) {
+            intPart = parts[0]; frac = parts[1];
+          } else {
+            return null;
+          }
+        }
+        if (!/^\d+$/.test(intPart)) return null;
+        const value = Number(intPart + (frac ? '.' + frac : ''));
+        if (!isFinite(value)) return null;
+        return { value, decimals: frac.length, grouped, digits: intPart.replace(/^0+/, '').length };
+      }
+
+      function markAt(text, idx, before) {
+        // currency mark or code right before/after a number
+        const win = before ? text.slice(Math.max(0, idx - 6), idx) : text.slice(idx, idx + 6);
+        const w = before ? win.replace(/\s+$/, '') : win.replace(/^\s+/, '');
+        for (const [m, code] of CURRENCY_MARKS) {
+          if (before ? w.endsWith(m) : w.startsWith(m)) return code;
+        }
+        const codeRe = before ? /([A-Za-zĐđ]{3,4})[\s.:]*$/ : /^[\s.:]*([A-Za-zĐđ]{3,4})/;
+        const m = win.match(codeRe);
+        if (m) {
+          const c = m[1].toUpperCase();
+          if (c === 'RMB') return 'CNY';
+          if (c === 'NTD') return 'TWD';
+          if (c === 'VNĐ' || c === 'VNDĐ') return 'VND';
+          if (CURRENCY_DIGITS[c] !== undefined) return c;
+        }
+        if (!before && /^\s*(원|원정)/.test(win)) return 'KRW';
+        if (!before && /^\s*[đĐ](?![a-zà-ỹ])/.test(win)) return 'VND';
+        return '';
+      }
+
+      function amountsInRow(text) {
+        const out = [];
+        // join "1 234,56" style thousands and Vision's occasional "12, 000"
+        const t = text.replace(/(\d)[,.]\s(\d{3})(?!\d)/g, (m, a, b) => a + m[1] + b)
+          .replace(/\b(\d{1,3})((?:\s\d{3})+)([.,]\d{2})\b/g, (m, a, b, c) => a + b.replace(/\s/g, '') + c);
+        const re = /\d[\d.,']*/g;
+        let m;
+        while ((m = re.exec(t))) {
+          const raw = m[0];
+          const start = m.index, end = start + raw.length;
+          const p1 = t[start - 1] || '', p2 = t[start - 2] || '', n1 = t[end] || '', n2 = t[end + 1] || '';
+          if (/[:/\-–~]/.test(p1) && /[\d*]/.test(p2)) continue;            // 11:30, 2024/11/28, 02-123-4567
+          if (/[:/\-–~]/.test(n1) && /[\d*]/.test(n2)) continue;
+          if (p1 === '*' || n1 === '*' || p1 === '#') continue;                // card / receipt numbers
+          if (/[A-Za-z]/.test(p1) && !markAt(t, start, true)) continue;       // A12, No123 (but RM12.50, USD12 are fine)
+          if (/[-−]\s*[$€£₩¥]?\s*$/.test(t.slice(Math.max(0, start - 3), start)) && !/\d/.test(p2)) continue; // discounts
+          if (n1 === '%' || /^\s*%/.test(t.slice(end, end + 2))) continue;
+          const n = parseNumber(raw);
+          if (!n || n.value <= 0) continue;
+          const cur = markAt(t, start, true) || markAt(t, end, false);
+          if (!n.grouped && !n.decimals && n.digits >= 7 && !cur) continue; // approval / business numbers
+          const countAfter = COUNT_AFTER.test(t.slice(end, end + 5));
+          out.push({ value: n.value, raw, decimals: n.decimals, grouped: n.grouped, digits: n.digits, cur, countAfter, pos: start / Math.max(1, t.length) });
+        }
+        return out;
+      }
+
+      // ---- currency ----
+      function scriptOf(text) {
+        const count = re => (text.match(re) || []).length;
+        return {
+          hangul: count(/[가-힣]/g),
+          kana: count(/[぀-ヿ]/g),
+          han: count(/[一-鿿]/g),
+          thai: count(/[฀-๿]/g),
+          viet: count(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/gi),
+          trad: count(/[們這個統發票總計錢號臺貨幣價會開們稅額應實收]/g),
+          simp: count(/[们这个统发票总计钱号货币价会开税额应实收]/g)
+        };
+      }
+
+      const LOCALE_CURRENCY = {
+        ko: 'KRW', ja: 'JPY', th: 'THB', vi: 'VND', id: 'IDR', ms: 'MYR', tl: 'PHP', fil: 'PHP', tr: 'TRY', cs: 'CZK',
+        pl: 'PLN', hu: 'HUF', da: 'DKK', sv: 'SEK', no: 'NOK', nb: 'NOK', de: 'EUR', fr: 'EUR', it: 'EUR', es: 'EUR',
+        nl: 'EUR', pt: 'EUR', fi: 'EUR', el: 'EUR', sk: 'EUR', sl: 'EUR', et: 'EUR', lv: 'EUR', lt: 'EUR', hr: 'EUR', mn: 'MNT'
+      };
+      const DOLLARS = ['USD', 'TWD', 'HKD', 'SGD', 'AUD', 'CAD', 'NZD', 'MOP', 'MXN'];
+
+      function resolveMark(code, sc, hint) {
+        if (code === 'YEN') {
+          if (sc.kana > 0) return 'JPY';
+          if (hint === 'JPY' || hint === 'CNY') return hint;
+          if (sc.han > 0) return 'CNY';
+          return 'JPY';
+        }
+        if (code === 'DOLLAR') return DOLLARS.includes(hint) ? hint : (sc.trad > 2 ? 'TWD' : 'USD');
+        if (code === 'CNY' && sc.trad > sc.simp && (hint === 'TWD' || hint === 'HKD' || hint === 'MOP')) return hint;
+        if (code === 'CNY' && sc.trad > sc.simp + 2) return hint === 'HKD' || hint === 'MOP' ? hint : 'TWD';
+        return code;
+      }
+
+      function detectCurrency(text, locale, hint, totalMark) {
+        const sc = scriptOf(text || '');
+        if (totalMark) return resolveMark(totalMark, sc, hint);
+        const votes = {};
+        const t = String(text || '');
+        CURRENCY_MARKS.forEach(([m, code]) => {
+          let i = -1, n = 0;
+          while ((i = t.indexOf(m, i + 1)) !== -1) {
+            if (m === '$' && /[A-Z]$/.test(t.slice(Math.max(0, i - 3), i))) continue; // part of NT$ / US$ ...
+            if (m === 'RM' && /[A-Za-z]/.test(t[i + 2] || '')) continue;
+            if (m === 'Rp' && /[a-z]/.test(t[i + 2] || '')) continue;
+            if (m === '元' && !/\d\s*$/.test(t.slice(Math.max(0, i - 3), i))) continue;
+            n++;
+          }
+          if (n) { const c = resolveMark(code, sc, hint); votes[c] = (votes[c] || 0) + n; }
+        });
+        CURRENCY_CODES.forEach(c => {
+          const re = new RegExp('(^|[^A-Za-z])' + c + '(?![A-Za-z])', 'g');
+          const n = (t.match(re) || []).length;
+          if (n) {
+            const code = c === 'RMB' ? 'CNY' : c === 'NTD' ? 'TWD' : (c.startsWith('VND') || c === 'VNĐ') ? 'VND' : c;
+            votes[code] = (votes[code] || 0) + n * 2;
+          }
+        });
+        if (/\d\s*원/.test(t)) votes.KRW = (votes.KRW || 0) + 2;
+        if (/\d\s*[đĐ](?![a-zà-ỹ])/.test(t)) votes.VND = (votes.VND || 0) + 2;
+        const ranked = Object.keys(votes).sort((a, b) => votes[b] - votes[a]);
+        if (ranked.length) return ranked[0];
+        // no explicit mark: use the script, then the language, then the trip hint
+        if (sc.hangul > 8) return 'KRW';
+        if (sc.kana > 2) return 'JPY';
+        if (sc.thai > 4) return 'THB';
+        if (sc.viet > 3) return 'VND';
+        if (sc.han > 4) return sc.trad > sc.simp ? (['HKD', 'MOP', 'TWD'].includes(hint) ? hint : 'TWD') : 'CNY';
+        const loc = String(locale || '').toLowerCase().split('-')[0];
+        if (hint && hint !== 'KRW') return hint;
+        if (loc === 'en') return 'USD';
+        return LOCALE_CURRENCY[loc] || hint || 'KRW';
+      }
+
+      // ---- main ----
+      function rowWeight(text) {
+        const n = norm(text);
+        if (!/\d/.test(text)) {
+          // a label-only row (amount printed on the next line)
+          if (hasAny(n, NEGATIVE) || NEGATIVE_WORDS.test(text)) return { w: -100, labelOnly: true };
+          if (hasAny(n, STRONG)) return { w: 10, labelOnly: true };
+          if (hasAny(n, WEAK)) return { w: 6, labelOnly: true };
+          return { w: 0, labelOnly: true };
+        }
+        const strong = hasAny(n, STRONG);
+        const neg = hasAny(n, NEGATIVE) || NEGATIVE_WORDS.test(text);
+        if (neg) {
+          // "TOTAL (incl. tax)" / "合計(税込)" / "Tổng cộng (đã gồm VAT)" stay totals
+          const inclTax = /(incl|including|inkl|税込|稅込|đãgồm|รวมภาษี|vatincluded|부가세포함)/i.test(n);
+          if (strong && inclTax) return { w: 10 };
+          return { w: -100 };
+        }
+        if (strong) return { w: 10 };
+        if (hasAny(n, WEAK) || /\btotal\b/i.test(text)) return { w: 6 };
+        if (hasAny(n, PAY)) return { w: 4 };
+        return { w: 0 };
+      }
+
+      function guessStore(rows) {
+        const skip = /(영수증|매출전표|신용승인|카드|receipt|領収|レシート|收据|發票|发票|ใบเสร็จ|hóa\s*đơn|tax\s*invoice|rechnung|ticket|welcome|환영|사업자|tel|전화|주소|date|일시|\d{2,}[:/.\-]\d{2})/i;
+        for (const r of rows.slice(0, 6)) {
+          const txt = r.text.replace(/\s+/g, ' ').trim();
+          const letters = (txt.match(/[^\d\s.,:;\-/#*()[\]]/g) || []).length;
+          if (letters >= 2 && letters / Math.max(1, txt.length) > 0.6 && txt.length <= 32 && !skip.test(txt)) return txt;
+        }
+        return '';
+      }
+
+      function parse(input) {
+        const words = (input && input.words) || [];
+        const fullText = (input && input.text) || '';
+        const hint = (input && input.hintCurrency) || '';
+        let rows = groupRows(words);
+        if (!rows.length && fullText) rows = fullText.split(/\n+/).map((t, i) => ({ text: t, y: i, h: 1 }));
+        const text = fullText || rows.map(r => r.text).join('\n');
+
+        const cands = [];
+        rows.forEach((r, i) => {
+          const rw = rowWeight(r.text);
+          if (rw.labelOnly) {
+            // label row: the amount is printed just below (or a hair above, on a curled receipt)
+            if (rw.w > 0) {
+              const next = rows[i + 1], prev = rows[i - 1];
+              if (next && Math.abs(next.y - r.y) < r.h * 2.6 && rowWeight(next.text).w === 0) {
+                amountsInRow(next.text).forEach(a => cands.push(Object.assign(a, { row: i + 1, w: rw.w - 1 })));
+              } else if (prev && Math.abs(prev.y - r.y) < r.h * 1.3 && rowWeight(prev.text).w === 0) {
+                amountsInRow(prev.text).forEach(a => cands.push(Object.assign(a, { row: i - 1, w: rw.w - 2 })));
+              }
+            }
+            return;
+          }
+          if (rw.w <= -100) return;
+          amountsInRow(r.text).forEach(a => cands.push(Object.assign(a, { row: i, w: rw.w })));
+        });
+
+        if (!cands.length) return { amount: null, currency: detectCurrency(text, input && input.locale, hint, ''), candidates: [], store: guessStore(rows), rows: rows.map(r => r.text) };
+
+        const maxVal = Math.max(...cands.filter(c => c.w >= 0 && !c.countAfter).map(c => c.value), 0);
+        const seen = {};
+        cands.forEach(c => { if (c.w > 0) seen[c.value] = (seen[c.value] || 0) + 1; });
+        cands.forEach(c => {
+          let s = c.w;
+          if (c.cur) s += 2;
+          if (c.grouped || c.decimals === 2) s += 1;
+          if (c.decimals === 1 || c.decimals > 2) s -= 2;
+          if (c.countAfter) s -= 8;
+          if (c.value === maxVal) s += 1.5;
+          if (seen[c.value] >= 2) s += 2;
+          if (c.w > 0 && c.pos > 0.45) s += 0.5; // amount sits to the right of its label
+          if (!c.grouped && !c.decimals && c.value < 100 && c.w < 6) s -= 3; // small bare numbers: counts, table no.
+          c.score = s;
+        });
+        cands.sort((a, b) => b.score - a.score || b.value - a.value);
+        const best = cands[0];
+        const currency = detectCurrency(text, input && input.locale, hint, best.cur);
+        const digits = CURRENCY_DIGITS[currency] !== undefined ? CURRENCY_DIGITS[currency] : 2;
+        const round = v => digits === 0 ? Math.round(v) : Math.round(v * 100) / 100;
+        const list = [];
+        cands.forEach(c => {
+          const v = round(c.value);
+          if (c.score >= 0 && !list.some(x => x.value === v)) list.push({ value: v, score: c.score });
+        });
+        return {
+          amount: round(best.value),
+          currency,
+          confident: best.w >= 6,
+          candidates: list.slice(1, 6),
+          store: guessStore(rows),
+          rows: rows.map(r => r.text)
+        };
+      }
+
+      root.TripFlowReceipt = { parse, parseNumber, groupRows, detectCurrency, amountsInRow, CURRENCY_DIGITS };
+    })(typeof window !== 'undefined' ? window : globalThis);
+  </script>
   <script>
     (function () {
       'use strict';
@@ -1601,6 +2228,8 @@
 
         if (state.activePage === 'view') {
           renderViewPage(trip);
+        } else if (state.activePage === 'expense') {
+          renderExpensePage(trip);
         } else {
           renderEditPage(trip);
         }
@@ -1635,22 +2264,17 @@
       }
 
       function renderPageVisibility() {
-        const viewSec = document.getElementById('page-view');
-        const editSec = document.getElementById('page-edit');
-        const viewBtn = document.getElementById('nav-view-btn');
-        const editBtn = document.getElementById('nav-edit-btn');
-
-        if (state.activePage === 'view') {
-          viewSec.classList.remove('hidden');
-          editSec.classList.add('hidden');
-          viewBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-600 shadow-sm';
-          editBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-        } else {
-          viewSec.classList.add('hidden');
-          editSec.classList.remove('hidden');
-          editBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-blue-600 shadow-sm';
-          viewBtn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900';
-        }
+        const pages = { view: 'page-view', edit: 'page-edit', expense: 'page-expense' };
+        Object.keys(pages).forEach(k => document.getElementById(pages[k]).classList.toggle('hidden', state.activePage !== k));
+        document.querySelectorAll('nav [data-nav-page]').forEach(btn => {
+          const on = btn.getAttribute('data-nav-page') === state.activePage;
+          if (btn.closest('#bottom-nav')) {
+            btn.className = `flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${on ? 'text-blue-600' : 'text-slate-500'}`;
+          } else {
+            btn.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+          }
+          if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
+        });
       }
 
       // ==================== VIEW PAGE ====================
@@ -1662,24 +2286,7 @@
           (trip.startDate && trip.endDate) ? `${trip.startDate} ~ ${trip.endDate}` : '';
         document.getElementById('view-trip-notes').textContent = trip.notes || '';
 
-        // Stats
-        let totalStops = 0;
-        let totalTransits = 0;
-        let totalBudget = 0;
-        trip.days.forEach(d => {
-          totalStops += d.stops.length;
-          d.stops.forEach((s, idx) => {
-            totalBudget += Number(s.budget) || 0;
-            if (idx > 0 || (s.transportMode && s.transportMode !== '출발지')) {
-              totalTransits += 1;
-            }
-          });
-        });
-
-        document.getElementById('stat-days').textContent = `${trip.days.length}일`;
-        document.getElementById('stat-stops').textContent = `${totalStops}곳`;
-        document.getElementById('stat-transits').textContent = `${totalTransits}회`;
-        document.getElementById('stat-budget').textContent = formatKRW(totalBudget);
+        updateViewStats(trip);
 
         // Day Filter Buttons
         const filterEl = document.getElementById('view-day-filters');
@@ -1755,6 +2362,32 @@
         renderViewChecklist(trip);
       }
 
+      function updateViewStats(trip) {
+        let totalStops = 0;
+        let totalTransits = 0;
+        let totalBudget = 0;
+        trip.days.forEach(d => {
+          totalStops += d.stops.length;
+          d.stops.forEach((s, idx) => {
+            totalBudget += Number(s.budget) || 0;
+            if (idx > 0 || (s.transportMode && s.transportMode !== '출발지')) {
+              totalTransits += 1;
+            }
+          });
+        });
+        document.getElementById('stat-days').textContent = `${trip.days.length}일`;
+        document.getElementById('stat-stops').textContent = `${totalStops}곳`;
+        document.getElementById('stat-transits').textContent = `${totalTransits}회`;
+        document.getElementById('stat-budget').textContent = formatKRW(totalBudget);
+        document.getElementById('stat-spent').textContent = formatKRW(tripSpentKrw(trip));
+      }
+
+      function getVisibleDays(trip) {
+        return state.viewSelectedDay === 'all'
+          ? trip.days
+          : trip.days.filter(d => d.dayNumber === state.viewSelectedDay);
+      }
+
       function isValidCoord(lat, lng) {
         return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) &&
           Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180;
@@ -1778,6 +2411,7 @@
         container.innerHTML = visibleDays.map(day => {
           const color = getDayColor(day.dayNumber);
           const dayBudget = day.stops.reduce((acc, s) => acc + (Number(s.budget) || 0), 0);
+          const daySpent = day.stops.reduce((acc, s) => acc + stopSpentKrw(s), 0);
           const dayCoords = day.stops.filter(s => isValidCoord(s.lat, s.lng)).map(s => `${s.lat},${s.lng}`);
           const dayGmapsUrl = dayCoords.length >= 2
             ? 'https://www.google.com/maps/dir/' + dayCoords.join('/')
@@ -1793,7 +2427,7 @@
 
                 const prevStop = idx > 0 ? day.stops[idx - 1] : null;
                 const transitHtml = showTransit ? `
-                  <div class="flex items-center justify-between gap-2 pl-4 py-1.5">
+                  <div class="flex items-center justify-between gap-2 pl-2 sm:pl-4 py-1.5">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-0.5 h-7 rounded-full shrink-0" style="background-color:${color}40;"></div>
                       <div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700">
@@ -1818,37 +2452,49 @@
                   </div>
                 ` : '');
 
+                const spent = stopSpentKrw(stop);
+                const nExp = (stop.expenses || []).length;
+                const budgetText = Number(stop.budget) > 0 ? `예상 ${formatKRW(stop.budget)}` : (spent > 0 ? '' : '비용 미입력');
+
                 return `
                   ${transitHtml}
-                  <div data-focus-stop="${escapeHtml(stop.id)}"
-                    class="group cursor-pointer rounded-xl border border-slate-200/80 hover:border-blue-300 hover:shadow-sm bg-white p-3.5 transition">
-                    <div class="flex items-start gap-3">
+                  <div data-focus-stop="${escapeHtml(stop.id)}" role="button" tabindex="0" aria-pressed="false"
+                    class="stop-card group cursor-pointer rounded-xl border border-slate-200/80 hover:border-blue-300 hover:shadow-sm bg-white p-3 sm:p-3.5 transition">
+                    <div class="flex items-start gap-2.5 sm:gap-3">
                       <div class="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
                         style="background-color:${color};">
                         ${idx + 1}
                       </div>
                       <div class="min-w-0 flex-1 space-y-1">
-                        <div class="flex items-center justify-between gap-2">
-                          <div class="flex items-center gap-2 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="flex items-baseline gap-2 min-w-0">
                             <span class="text-xs font-bold text-slate-500 shrink-0">${escapeHtml(stop.time || '--:--')}</span>
-                            <h4 class="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition truncate">${escapeHtml(stop.name)}</h4>
+                            <h4 class="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition break-keep">${escapeHtml(stop.name)}</h4>
                           </div>
                           <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${catClass}">
                             ${escapeHtml(stop.category || '기타')}
                           </span>
                         </div>
-                        ${stop.memo ? `<p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(stop.memo)}</p>` : ''}
-                        <div class="flex items-center justify-between gap-2 pt-1.5 text-[11px]">
-                          <span class="font-semibold text-slate-500">${Number(stop.budget) > 0 ? formatKRW(stop.budget) : '비용 미입력'}</span>
-                          <div class="flex items-center gap-2">
+                        ${stop.memo ? `<p class="text-xs text-slate-600 leading-relaxed break-keep">${escapeHtml(stop.memo)}</p>` : ''}
+                        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-1.5 text-[11px]">
+                          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                            ${budgetText ? `<span class="font-semibold text-slate-500">${budgetText}</span>` : ''}
+                            ${spent > 0 ? `<span class="font-bold text-emerald-700">사용 ${formatKRW(spent)}</span>` : ''}
+                          </div>
+                          <div class="flex flex-wrap items-center justify-end gap-1.5 ml-auto">
+                            <button type="button" data-expense-stop="${escapeHtml(stop.id)}"
+                              class="inline-flex items-center gap-1 px-2 py-1 sm:py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 font-semibold transition">
+                              <i data-lucide="wallet" class="w-3 h-3"></i>
+                              <span>${nExp ? `사용 ${nExp}건` : '사용 금액'}</span>
+                            </button>
                             <button type="button" data-rec-stop="true" data-day="${day.dayNumber}" data-idx="${idx}"
-                              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-semibold transition">
+                              class="inline-flex items-center gap-1 px-2 py-1 sm:py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 font-semibold transition">
                               <i data-lucide="sparkles" class="w-3 h-3"></i>
                               <span>주변 추천</span>
                             </button>
                             <a href="${placeGmapsUrl}" target="_blank" rel="noopener noreferrer"
                               data-stop-link="true"
-                              class="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium">
+                              class="inline-flex items-center gap-1 px-1 py-1 sm:py-0.5 text-blue-600 hover:underline font-medium">
                               <span>구글 지도</span>
                               <i data-lucide="external-link" class="w-3 h-3"></i>
                             </a>
@@ -1862,13 +2508,13 @@
 
           return `
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-              <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2" style="background-color:${color}0D;">
-                <div class="flex items-center gap-2 min-w-0">
+              <div class="px-3 sm:px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5" style="background-color:${color}0D;">
+                <div class="flex items-center gap-2 min-w-0 flex-1 basis-full sm:basis-auto">
                   <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold text-white shrink-0" style="background-color:${color};">Day ${day.dayNumber}</span>
-                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(day.label || `${day.dayNumber}일차`)}</span>
+                  <span class="text-sm font-bold text-slate-900 break-keep">${escapeHtml(day.label || `${day.dayNumber}일차`)}</span>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <span class="text-xs font-semibold text-slate-500">${formatKRW(dayBudget)}</span>
+                <div class="flex flex-wrap items-center gap-2 ml-auto">
+                  <span class="text-xs font-semibold text-slate-500 tabular-nums">예상 ${formatKRW(dayBudget)}${daySpent > 0 ? ` · <span class="text-emerald-700">사용 ${formatKRW(daySpent)}</span>` : ''}</span>
                   ${day.stops.length > 0 ? `
                     <button type="button" data-rec-day="true" data-day="${day.dayNumber}"
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold transition">
@@ -1883,12 +2529,13 @@
                   </a>
                 </div>
               </div>
-              <div class="p-4 space-y-2">
+              <div class="p-3 sm:p-4 space-y-2">
                 ${stopsHtml}
               </div>
             </div>
           `;
         }).join('');
+        markSelectedCard();
       }
 
       function renderViewChecklist(trip) {
@@ -1962,7 +2609,10 @@
       function renderRouteMap(visibleDays) {
         initLeafletMap();
         applyMapTileStyle();
+        const keepSelection = selectedStopId;
+        suppressPopupEvents = true;
         leafletLayerGroup.clearLayers();
+        suppressPopupEvents = false;
         leafletMarkersById = {};
 
         const allPoints = [];
@@ -2002,7 +2652,19 @@
               </div>
             `;
 
-            const marker = L.marker(latLng, { icon }).bindPopup(popupHtml);
+            const marker = L.marker(latLng, { icon }).bindPopup(popupHtml, { autoPanPadding: [16, 16] });
+            marker.on('popupopen', function () {
+              if (suppressPopupEvents) return;
+              selectedStopId = stop.id;
+              markSelectedCard();
+            });
+            marker.on('popupclose', function () {
+              if (suppressPopupEvents) return;
+              if (selectedStopId === stop.id) {
+                selectedStopId = null;
+                markSelectedCard();
+              }
+            });
             marker.addTo(leafletLayerGroup);
             leafletMarkersById[stop.id] = marker;
           });
@@ -2017,9 +2679,14 @@
           }
         });
 
+        if (!leafletMarkersById[keepSelection]) selectedStopId = null;
         setTimeout(() => {
           leafletMap.invalidateSize();
-          if (allPoints.length >= 2) {
+          const kept = selectedStopId && leafletMarkersById[selectedStopId];
+          if (kept) {
+            leafletMap.setView(kept.getLatLng(), Math.max(leafletMap.getZoom(), 14), { animate: false });
+            kept.openPopup();
+          } else if (allPoints.length >= 2) {
             leafletMap.fitBounds(L.latLngBounds(allPoints), { padding: [40, 40], maxZoom: 15 });
           } else if (allPoints.length === 1) {
             leafletMap.setView(allPoints[0], 13);
@@ -2027,11 +2694,70 @@
         }, 60);
       }
 
-      function focusStopOnMap(stopId) {
-        if (leafletMap && leafletMarkersById[stopId]) {
-          const marker = leafletMarkersById[stopId];
-          leafletMap.setView(marker.getLatLng(), Math.max(leafletMap.getZoom(), 13), { animate: true });
-          marker.openPopup();
+      // ---- stop selection: tap a schedule card to zoom in, tap it again to let go ----
+      let selectedStopId = null;
+      let suppressPopupEvents = false;
+      let mapCollapsed = false;
+
+      function markSelectedCard() {
+        document.querySelectorAll('#view-timeline-container [data-focus-stop]').forEach(el => {
+          const on = el.getAttribute('data-focus-stop') === selectedStopId;
+          el.classList.toggle('is-selected', on);
+          el.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+
+      function fitRouteOverview() {
+        if (!leafletMap) return;
+        const pts = Object.values(leafletMarkersById).map(m => m.getLatLng());
+        if (pts.length >= 2) leafletMap.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 15 });
+        else if (pts.length === 1) leafletMap.setView(pts[0], 13);
+      }
+
+      function selectStopOnMap(stopId) {
+        const marker = leafletMarkersById[stopId];
+        if (!leafletMap || !marker) return;
+        if (mapCollapsed) setMapCollapsed(false);
+        selectedStopId = stopId;
+        markSelectedCard();
+        leafletMap.setView(marker.getLatLng(), Math.max(leafletMap.getZoom(), 14), { animate: true });
+        marker.openPopup();
+      }
+
+      function clearStopSelection(refit) {
+        const prev = selectedStopId;
+        selectedStopId = null;
+        markSelectedCard();
+        const marker = prev && leafletMarkersById[prev];
+        if (marker && marker.isPopupOpen && marker.isPopupOpen()) {
+          suppressPopupEvents = true;
+          marker.closePopup();
+          suppressPopupEvents = false;
+        }
+        if (refit) fitRouteOverview();
+      }
+
+      function toggleStopSelection(stopId) {
+        if (selectedStopId === stopId) clearStopSelection(true);
+        else selectStopOnMap(stopId);
+      }
+
+      function setMapCollapsed(collapsed) {
+        mapCollapsed = collapsed;
+        document.getElementById('route-map').classList.toggle('map-collapsed', collapsed);
+        const btn = document.getElementById('btn-toggle-map');
+        const label = collapsed ? '지도 펼치기' : '지도 접기';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.innerHTML = `<i data-lucide="${collapsed ? 'chevron-down' : 'chevron-up'}" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+        if (!collapsed && leafletMap) {
+          setTimeout(() => {
+            leafletMap.invalidateSize();
+            const m = selectedStopId && leafletMarkersById[selectedStopId];
+            if (m) leafletMap.setView(m.getLatLng(), leafletMap.getZoom(), { animate: false });
+          }, 60);
         }
       }
 
@@ -2427,6 +3153,7 @@
 
       function noteGoogleUsage(data) {
         if (data && typeof data.kakaoConfigured === 'boolean') noteServerStatus(data);
+        if (data && data.ocrUsed !== undefined) noteOcrUsage(data);
         if (!data || !Number.isFinite(Number(data.used))) return;
         googleUsage = Object.assign({}, googleUsage, {
           used: Number(data.used),
@@ -3314,6 +4041,888 @@
         document.getElementById('trip-toggle-chevron').classList.remove('rotate-180');
       }
 
+      // ==================== ACTUAL SPENDING · RECEIPTS · EXPENSE SUMMARY ====================
+      const EXPENSE_CATEGORIES = ['식비', '카페·간식', '교통', '숙박', '관광·입장료', '쇼핑', '기타'];
+      // Fixed categorical order (identity only — every bar also carries its name and amount as text).
+      const EXPENSE_COLORS = {
+        '식비': '#257de0', '카페·간식': '#f47230', '교통': '#00b894', '숙박': '#f2a600',
+        '관광·입장료': '#ee7fac', '쇼핑': '#008a17', '기타': '#6a4ce2'
+      };
+      const STOP_TO_EXPENSE_CATEGORY = { '맛집': '식비', '카페': '카페·간식', '숙소': '숙박', '쇼핑': '쇼핑', '관광': '관광·입장료', '공항·역': '교통', '기타': '기타' };
+      const CURRENCY_LIST = [
+        ['KRW', '원', '₩'], ['JPY', '엔', '¥'], ['USD', '미국 달러', '$'], ['EUR', '유로', '€'], ['CNY', '위안', 'CN¥'],
+        ['TWD', '대만 달러', 'NT$'], ['HKD', '홍콩 달러', 'HK$'], ['THB', '바트', '฿'], ['VND', '동', '₫'], ['PHP', '페소', '₱'],
+        ['SGD', '싱가포르 달러', 'S$'], ['MYR', '링깃', 'RM'], ['IDR', '루피아', 'Rp'], ['AUD', '호주 달러', 'A$'],
+        ['NZD', '뉴질랜드 달러', 'NZ$'], ['GBP', '파운드', '£'], ['CAD', '캐나다 달러', 'C$'], ['CHF', '스위스 프랑', 'CHF '],
+        ['MOP', '파타카', 'MOP$'], ['MNT', '투그릭', '₮'], ['TRY', '리라', '₺'], ['AED', '디르함', 'AED '], ['CZK', '코루나', 'Kč '],
+        ['HUF', '포린트', 'Ft '], ['PLN', '즈워티', 'zł '], ['DKK', '덴마크 크로네', 'DKK '], ['SEK', '스웨덴 크로나', 'SEK '],
+        ['NOK', '노르웨이 크로네', 'NOK '], ['INR', '루피', '₹'], ['MXN', '멕시코 페소', 'MX$']
+      ];
+      const CURRENCY_SYMBOL = Object.fromEntries(CURRENCY_LIST.map(c => [c[0], c[2]]));
+      // Trip destination -> local currency (a hint for receipts and the default in the form).
+      const DESTINATION_CURRENCY = [
+        [/일본|도쿄|동경|오사카|교토|후쿠오카|삿포로|홋카이도|오키나와|나고야|요코하마|고베|가고시마|japan|tokyo|osaka|kyoto|fukuoka/i, 'JPY'],
+        [/대만|타이베이|타이페이|가오슝|타이중|taiwan|taipei/i, 'TWD'],
+        [/홍콩|hong\s*kong/i, 'HKD'],
+        [/마카오|macau|macao/i, 'MOP'],
+        [/중국|상하이|베이징|북경|칭다오|광저우|청두|하얼빈|장가계|china|shanghai|beijing/i, 'CNY'],
+        [/태국|방콕|푸켓|치앙마이|파타야|끄라비|코사무이|thailand|bangkok|phuket/i, 'THB'],
+        [/베트남|다낭|하노이|호치민|나트랑|냐짱|푸꾸옥|하롱|호이안|달랏|vietnam|danang|hanoi/i, 'VND'],
+        [/필리핀|세부|보라카이|마닐라|보홀|philippines|cebu|manila/i, 'PHP'],
+        [/싱가포르|singapore/i, 'SGD'],
+        [/말레이시아|쿠알라|코타키나발루|페낭|malaysia/i, 'MYR'],
+        [/인도네시아|발리|자카르타|indonesia|bali/i, 'IDR'],
+        [/몽골|울란바토르|mongolia/i, 'MNT'],
+        [/호주|시드니|멜버른|브리즈번|골드코스트|australia|sydney/i, 'AUD'],
+        [/뉴질랜드|오클랜드|퀸스타운|new\s*zealand/i, 'NZD'],
+        [/영국|런던|에든버러|맨체스터|\buk\b|london|england/i, 'GBP'],
+        [/스위스|취리히|인터라켄|제네바|switzerland/i, 'CHF'],
+        [/캐나다|밴쿠버|토론토|canada/i, 'CAD'],
+        [/튀르키예|터키|이스탄불|카파도키아|turkey|istanbul/i, 'TRY'],
+        [/두바이|아부다비|dubai/i, 'AED'],
+        [/체코|프라하|czech|prague/i, 'CZK'],
+        [/헝가리|부다페스트|hungary|budapest/i, 'HUF'],
+        [/폴란드|바르샤바|크라쿠프|poland/i, 'PLN'],
+        [/덴마크|코펜하겐|denmark/i, 'DKK'],
+        [/스웨덴|스톡홀름|sweden/i, 'SEK'],
+        [/노르웨이|오슬로|norway/i, 'NOK'],
+        [/인도(?!네시아)|뉴델리|뭄바이|india/i, 'INR'],
+        [/멕시코|칸쿤|mexico|cancun/i, 'MXN'],
+        [/미국|하와이|괌|사이판|뉴욕|로스앤젤레스|라스베이거스|샌프란시스코|시애틀|\busa\b|america|hawaii|guam|saipan|new\s*york/i, 'USD'],
+        [/프랑스|파리|이탈리아|로마|밀라노|베네치아|피렌체|스페인|바르셀로나|마드리드|독일|베를린|뮌헨|프랑크푸르트|네덜란드|암스테르담|오스트리아|비엔나|그리스|아테네|산토리니|포르투갈|리스본|포르투|벨기에|브뤼셀|핀란드|헬싱키|크로아티아|두브로브니크|아일랜드|더블린|슬로베니아|유럽|europe|france|paris|italy|spain|germany/i, 'EUR']
+      ];
+
+      function guessTripCurrency(trip) {
+        const dest = `${(trip && trip.destination) || ''} ${(trip && trip.title) || ''}`;
+        for (const [re, code] of DESTINATION_CURRENCY) if (re.test(dest)) return code;
+        return 'KRW';
+      }
+      function defaultExpenseCurrency(trip) {
+        return (trip && trip.lastExpenseCurrency) || guessTripCurrency(trip);
+      }
+      function currencyDigits(cur) {
+        const table = (window.TripFlowReceipt && window.TripFlowReceipt.CURRENCY_DIGITS) || {};
+        return table[cur] === undefined ? 2 : table[cur];
+      }
+      function formatMoney(amount, cur) {
+        if (!cur || cur === 'KRW') return formatKRW(Math.round(Number(amount) || 0));
+        const d = currencyDigits(cur);
+        const num = (Number(amount) || 0).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
+        return `${CURRENCY_SYMBOL[cur] || cur + ' '}${num}`;
+      }
+      function parseAmountInput(str) {
+        const s = String(str || '').replace(/[\s,₩원]/g, '');
+        if (!/^\d*\.?\d+$/.test(s) && !/^\d+\.$/.test(s)) return NaN;
+        return Number(s);
+      }
+      function expenseKrw(x) {
+        if (!x) return 0;
+        if (x.krw !== null && x.krw !== undefined && x.krw !== '' && Number.isFinite(Number(x.krw))) return Math.round(Number(x.krw));
+        return (x.currency || 'KRW') === 'KRW' ? Math.round(Number(x.amount) || 0) : 0;
+      }
+      function stopSpentKrw(stop) {
+        return ((stop && stop.expenses) || []).reduce((a, x) => a + expenseKrw(x), 0);
+      }
+      function collectTripExpenses(trip) {
+        const out = [];
+        if (!trip) return out;
+        trip.days.forEach(day => day.stops.forEach(stop => ((stop.expenses) || []).forEach(x => out.push({ x, stop, dayNumber: day.dayNumber }))));
+        (trip.extraExpenses || []).forEach(x => out.push({ x, stop: null, dayNumber: x.dayNumber || null }));
+        return out;
+      }
+      function tripSpentKrw(trip) {
+        return collectTripExpenses(trip).reduce((a, e) => a + expenseKrw(e.x), 0);
+      }
+      function dayDateLabel(trip, dayNumber) {
+        if (!trip || !trip.startDate || !dayNumber) return '';
+        const d = new Date(trip.startDate + 'T00:00:00');
+        if (isNaN(d)) return '';
+        d.setDate(d.getDate() + dayNumber - 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      function findStopById(trip, stopId) {
+        for (const day of trip.days) {
+          const stop = day.stops.find(s => s.id === stopId);
+          if (stop) return { day, stop };
+        }
+        return null;
+      }
+      function newId(prefix) {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      // ---- exchange rates (via the shared server, cached 6 hours) ----
+      const FX_STORAGE = 'tripflow_fx_v1';
+      const FX_MAX_AGE = 6 * 60 * 60 * 1000;
+      let fxState = null; // { rates: {JPY: units per 1 KRW, ...}, updated, at }
+      let fxPromise = null;
+      let fxFailed = false;
+      function loadFxRates() {
+        if (!fxState) {
+          try {
+            const cached = JSON.parse(localStorage.getItem(FX_STORAGE) || 'null');
+            if (cached && cached.rates) fxState = cached;
+          } catch (e) { /* ignore */ }
+        }
+        if (fxState && Date.now() - fxState.at < FX_MAX_AGE) return Promise.resolve(fxState);
+        if (fxPromise) return fxPromise;
+        fxPromise = (async () => {
+          try {
+            if (!SHARED_PROXY_URL) throw new Error('no server');
+            const res = await fetch(`${SHARED_PROXY_URL}?action=fx`);
+            const data = await res.json();
+            if (!data || !data.ok || !data.rates) throw new Error('fx');
+            fxState = { rates: data.rates, updated: data.updated || '', at: Date.now() };
+            fxFailed = false;
+            try { localStorage.setItem(FX_STORAGE, JSON.stringify(fxState)); } catch (e) { /* ignore */ }
+          } catch (e) {
+            fxFailed = true; // keep older rates if we have them
+          }
+          fxPromise = null;
+          return fxState;
+        })();
+        return fxPromise;
+      }
+      function krwPerUnit(cur) {
+        if (!cur || cur === 'KRW') return 1;
+        const r = fxState && fxState.rates && Number(fxState.rates[cur]);
+        return r > 0 ? 1 / r : null;
+      }
+
+      // ---- receipt photos stay on this device (IndexedDB) ----
+      let receiptDbPromise = null;
+      const receiptUrlCache = {};
+      function receiptDb() {
+        if (!receiptDbPromise) {
+          receiptDbPromise = new Promise(resolve => {
+            try {
+              const req = indexedDB.open('tripflow_receipts', 1);
+              req.onupgradeneeded = () => req.result.createObjectStore('r');
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+          });
+        }
+        return receiptDbPromise;
+      }
+      async function receiptOp(mode, fn) {
+        const db = await receiptDb();
+        if (!db) return null;
+        return new Promise(resolve => {
+          try {
+            const tx = db.transaction('r', mode);
+            const req = fn(tx.objectStore('r'));
+            tx.oncomplete = () => resolve(req ? req.result : null);
+            tx.onerror = tx.onabort = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+      }
+      const receiptPut = (id, blob) => receiptOp('readwrite', st => st.put(blob, id));
+      const receiptGet = id => receiptOp('readonly', st => st.get(id));
+      function receiptDelete(id) {
+        if (receiptUrlCache[id]) { URL.revokeObjectURL(receiptUrlCache[id]); delete receiptUrlCache[id]; }
+        return receiptOp('readwrite', st => st.delete(id));
+      }
+      async function receiptCopy(fromId, toId) {
+        const b = await receiptGet(fromId);
+        if (b) await receiptPut(toId, b);
+      }
+      async function receiptUrl(id) {
+        if (receiptUrlCache[id]) return receiptUrlCache[id];
+        const b = await receiptGet(id);
+        if (!b) return null;
+        receiptUrlCache[id] = URL.createObjectURL(b);
+        return receiptUrlCache[id];
+      }
+      function hydrateReceiptThumbs(root) {
+        (root || document).querySelectorAll('img[data-receipt-id]').forEach(async img => {
+          const url = await receiptUrl(img.getAttribute('data-receipt-id'));
+          if (url) { img.src = url; img.classList.remove('hidden'); const ph = img.nextElementSibling; if (ph && ph.hasAttribute('data-receipt-ph')) ph.remove(); }
+        });
+      }
+      function deleteReceiptsOf(expenses) {
+        (expenses || []).forEach(x => { if (x && x.hasReceipt) receiptDelete(x.id); });
+      }
+
+      // ---- image prep: shrink the photo before sending (fast on mobile data) ----
+      async function decodeImageFile(file) {
+        if (window.createImageBitmap) {
+          try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fall back */ }
+        }
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 2000); };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+          img.src = url;
+        });
+      }
+      function drawScaled(img, maxSide, maxPixels, quality) {
+        const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+        const k = Math.min(1, maxSide / Math.max(w0, h0), Math.sqrt(maxPixels / Math.max(1, w0 * h0)));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w0 * k));
+        c.height = Math.max(1, Math.round(h0 * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        return new Promise(resolve => c.toBlob(b => resolve(b), 'image/jpeg', quality));
+      }
+      function blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
+          r.onerror = () => reject(r.error);
+          r.readAsDataURL(blob);
+        });
+      }
+
+      // ---- OCR: shared server (Google Vision) first, on-device fallback ----
+      const TESSERACT_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      const OCR_LANGS = { KRW: 'kor+eng', JPY: 'jpn+eng', CNY: 'chi_sim+eng', TWD: 'chi_tra+eng', HKD: 'chi_tra+eng', MOP: 'chi_tra+eng', THB: 'tha+eng', VND: 'vie+eng' };
+      let ocrUsage = null; // { used, limit, configured }
+      const loadedScripts = {};
+      function loadScriptOnce(src) {
+        if (!loadedScripts[src]) {
+          loadedScripts[src] = new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = src; el.async = true;
+            el.onload = resolve;
+            el.onerror = () => { delete loadedScripts[src]; reject(new Error('load')); };
+            document.head.appendChild(el);
+          });
+        }
+        return loadedScripts[src];
+      }
+      async function readReceiptOnServer(base64, signal) {
+        const res = await fetch(SHARED_PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'receipt', image: base64 }),
+          signal
+        });
+        return res.json();
+      }
+      async function readReceiptOnDevice(blob, hint, onStatus) {
+        await loadScriptOnce(TESSERACT_SRC);
+        const worker = await window.Tesseract.createWorker(OCR_LANGS[hint] || 'eng', 1, {
+          logger: m => {
+            if (m.status === 'recognizing text') onStatus(`기기에서 읽는 중... ${Math.round((m.progress || 0) * 100)}%`);
+            else if (/load|initializ/i.test(m.status || '')) onStatus('기기 안 인식을 준비하는 중이에요(처음 한 번만 내려받아요)...');
+          }
+        });
+        try {
+          const { data } = await worker.recognize(blob);
+          const words = (data.words || []).map(w => [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y0, w.bbox.x1, w.bbox.y1, w.bbox.x0, w.bbox.y1]);
+          return { ok: true, words, text: data.text || '', locale: '' };
+        } finally {
+          worker.terminate();
+        }
+      }
+      function noteOcrUsage(data) {
+        if (!data) return;
+        if (Number.isFinite(Number(data.ocrUsed))) {
+          ocrUsage = { used: Number(data.ocrUsed), limit: Number(data.ocrLimit) || 500, configured: data.visionConfigured !== false };
+        } else if (Number.isFinite(Number(data.used)) && (data.words || data.limited || data.status)) {
+          ocrUsage = Object.assign({ configured: true }, ocrUsage, { used: Number(data.used), limit: Number(data.limit) || 500 });
+        }
+        updateOcrUsageLabel();
+      }
+      function updateOcrUsageLabel() {
+        const el = document.getElementById('ocr-usage');
+        const badge = document.getElementById('badge-ocr-status');
+        if (!el || !badge) return;
+        if (!ocrUsage) {
+          el.textContent = SHARED_PROXY_URL ? '이번 달 사용량을 확인하는 중...' : '공용 서버가 아직 연결되지 않았어요.';
+          badge.textContent = '확인 중'; badge.className = 'text-[10px] font-bold text-slate-400';
+          return;
+        }
+        const full = ocrUsage.used >= ocrUsage.limit;
+        el.textContent = `이번 달 영수증 인식 ${ocrUsage.used.toLocaleString()} / ${ocrUsage.limit.toLocaleString()}장 (모든 사람·기기 합산)` + (full ? ' · 한도에 도달해 지금은 기기 안에서 읽어요.' : '');
+        el.className = full ? 'mt-1 text-[10px] font-semibold text-amber-700' : 'mt-1 text-[10px] text-slate-500';
+        if (!ocrUsage.configured) { badge.textContent = '서버 키 없음'; badge.className = 'text-[10px] font-bold text-amber-600'; }
+        else if (full) { badge.textContent = '이번 달 한도 도달'; badge.className = 'text-[10px] font-bold text-amber-600'; }
+        else { badge.textContent = '연결됨'; badge.className = 'text-[10px] font-bold text-emerald-600'; }
+      }
+
+      // ---- expense modal ----
+      let expenseCtx = null;       // { kind: 'stop', stopId } | { kind: 'extra' }
+      let expenseEditingId = null;
+      let pendingReceipt = null;   // { blob } thumbnail to keep with the entry
+      let receiptRemoved = false;
+      let receiptSeq = 0;
+      let krwTouched = false;
+
+      function expenseTarget(trip) {
+        if (!trip || !expenseCtx) return null;
+        if (expenseCtx.kind === 'extra') {
+          if (!trip.extraExpenses) trip.extraExpenses = [];
+          return { list: trip.extraExpenses, stop: null, day: null };
+        }
+        const found = findStopById(trip, expenseCtx.stopId);
+        if (!found) return null;
+        if (!found.stop.expenses) found.stop.expenses = [];
+        return { list: found.stop.expenses, stop: found.stop, day: found.day };
+      }
+
+      function fillExpenseSelects(trip) {
+        const curSel = document.getElementById('input-expense-currency');
+        if (!curSel.options.length) {
+          curSel.innerHTML = CURRENCY_LIST.map(([code, name]) => `<option value="${code}">${code} ${escapeHtml(name)}</option>`).join('');
+        }
+        const catSel = document.getElementById('input-expense-category');
+        if (!catSel.options.length) {
+          catSel.innerHTML = EXPENSE_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        }
+        const daySel = document.getElementById('input-expense-day');
+        daySel.innerHTML = `<option value="">일정 외 (날짜 없음)</option>` +
+          trip.days.map(d => `<option value="${d.dayNumber}">Day ${d.dayNumber}${dayDateLabel(trip, d.dayNumber) ? ' · ' + dayDateLabel(trip, d.dayNumber).slice(5) : ''}</option>`).join('');
+      }
+
+      function ensureCurrencyOption(code) {
+        const sel = document.getElementById('input-expense-currency');
+        if (code && ![...sel.options].some(o => o.value === code)) {
+          sel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`);
+        }
+      }
+
+      function openExpenseModal(ctx, editId) {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        expenseCtx = ctx;
+        const target = expenseTarget(trip);
+        if (!target) return;
+        fillExpenseSelects(trip);
+        const isExtra = ctx.kind === 'extra';
+        document.getElementById('expense-modal-title').textContent = isExtra ? '일정 외 지출' : target.stop.name;
+        document.getElementById('expense-modal-day').textContent = isExtra
+          ? '항공권 · 렌터카 · 보험 등'
+          : `Day ${target.day.dayNumber}${target.stop.time ? ' · ' + target.stop.time : ''}`;
+        document.getElementById('expense-day-field').classList.toggle('hidden', !isExtra);
+        resetExpenseForm();
+        renderExpenseList();
+        document.getElementById('modal-expense').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        if (editId) startEditExpense(editId);
+        loadFxRates().then(() => updateKrwPreview());
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeExpenseModal() {
+        receiptSeq += 1;
+        expenseCtx = null;
+        document.getElementById('modal-expense').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+
+      function resetExpenseForm() {
+        const trip = getActiveTrip();
+        const target = expenseTarget(trip);
+        expenseEditingId = null;
+        pendingReceipt = null;
+        receiptRemoved = false;
+        krwTouched = false;
+        receiptSeq += 1;
+        document.getElementById('expense-form-title').textContent = '새로 기록하기';
+        document.getElementById('btn-expense-submit').textContent = '기록하기';
+        document.getElementById('btn-expense-cancel-edit').classList.add('hidden');
+        document.getElementById('input-expense-amount').value = '';
+        document.getElementById('input-expense-krw').value = '';
+        document.getElementById('input-expense-memo').value = '';
+        const cur = defaultExpenseCurrency(trip);
+        ensureCurrencyOption(cur);
+        document.getElementById('input-expense-currency').value = cur;
+        const cat = target && target.stop ? (STOP_TO_EXPENSE_CATEGORY[target.stop.category] || '기타') : '교통';
+        document.getElementById('input-expense-category').value = cat;
+        if (target && !target.stop) document.getElementById('input-expense-day').value = '';
+        document.getElementById('input-receipt-file').value = '';
+        setReceiptBox(null);
+        updateKrwPreview();
+      }
+
+      function setReceiptBox(url, statusHtml) {
+        const box = document.getElementById('receipt-box');
+        const img = document.getElementById('receipt-thumb');
+        if (!url) {
+          box.classList.add('hidden');
+          img.removeAttribute('src');
+          document.getElementById('receipt-status').innerHTML = '';
+          document.getElementById('receipt-candidates').classList.add('hidden');
+          return;
+        }
+        img.src = url;
+        box.classList.remove('hidden');
+        if (statusHtml !== undefined) document.getElementById('receipt-status').innerHTML = statusHtml;
+      }
+      function setReceiptStatus(html) {
+        document.getElementById('receipt-status').innerHTML = html;
+      }
+
+      function updateKrwPreview() {
+        const cur = document.getElementById('input-expense-currency').value || 'KRW';
+        const row = document.getElementById('expense-krw-row');
+        const note = document.getElementById('expense-rate-note');
+        const krwInput = document.getElementById('input-expense-krw');
+        if (cur === 'KRW') { row.classList.add('hidden'); return; }
+        row.classList.remove('hidden');
+        const amount = parseAmountInput(document.getElementById('input-expense-amount').value);
+        const rate = krwPerUnit(cur);
+        if (rate) {
+          if (!krwTouched) krwInput.value = Number.isFinite(amount) && amount > 0 ? Math.round(amount * rate).toLocaleString('ko-KR') : '';
+          const shown = rate >= 100 ? Math.round(rate).toLocaleString('ko-KR') : rate.toLocaleString('ko-KR', { maximumFractionDigits: rate < 1 ? 4 : 2 });
+          const day = fxState && fxState.updated ? new Date(fxState.updated) : null;
+          const dayText = day && !isNaN(day) ? ` · ${day.getMonth() + 1}/${day.getDate()} 기준` : '';
+          note.textContent = `1 ${cur} ≈ ${shown}원${dayText}. 카드 청구 금액을 알면 원화 칸을 고쳐 적어도 돼요.`;
+        } else {
+          note.textContent = fxPromise ? '환율을 불러오는 중...' : '환율을 불러오지 못했어요. 원화 금액을 직접 적어 주세요.';
+        }
+      }
+
+      function renderExpenseList() {
+        const trip = getActiveTrip();
+        const target = expenseTarget(trip);
+        const el = document.getElementById('expense-list');
+        if (!target) { el.innerHTML = ''; return; }
+        const list = target.list;
+        if (!list.length) {
+          el.innerHTML = `<p class="text-xs text-slate-500 text-center py-2 break-keep">아직 기록이 없어요. 아래에서 금액을 적거나 영수증 사진을 올려 보세요.</p>`;
+          return;
+        }
+        const total = list.reduce((a, x) => a + expenseKrw(x), 0);
+        el.innerHTML = list.map(x => {
+          const color = EXPENSE_COLORS[x.category] || EXPENSE_COLORS['기타'];
+          const foreign = (x.currency || 'KRW') !== 'KRW';
+          const dayTag = !target.stop ? `<span class="text-[10px] font-semibold text-slate-400">${x.dayNumber ? 'Day ' + x.dayNumber : '날짜 없음'}</span>` : '';
+          return `
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl border ${expenseEditingId === x.id ? 'border-emerald-400 bg-emerald-50/50' : 'border-slate-200 bg-white'}">
+              ${x.hasReceipt ? `
+                <button type="button" data-view-receipt="${escapeHtml(x.id)}" class="shrink-0 w-10 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center" aria-label="영수증 보기">
+                  <img data-receipt-id="${escapeHtml(x.id)}" alt="" class="hidden w-full h-full object-cover" />
+                  <i data-receipt-ph data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>
+                </button>` : `
+                <span class="shrink-0 w-10 h-12 rounded-lg flex items-center justify-center" style="background-color:${color}1A;">
+                  <span class="w-2.5 h-2.5 rounded-sm" style="background-color:${color};"></span>
+                </span>`}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-600">${escapeHtml(x.category || '기타')}</span>
+                  ${dayTag}
+                </div>
+                <div class="text-xs text-slate-500 truncate">${escapeHtml(x.memo || (x.hasReceipt ? '영수증' : ''))}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-bold text-slate-900 tabular-nums">${formatMoney(x.amount, x.currency)}</div>
+                ${foreign ? `<div class="text-[11px] text-slate-500 tabular-nums">≈ ${formatKRW(expenseKrw(x))}</div>` : ''}
+              </div>
+              <div class="flex flex-col gap-0.5 shrink-0">
+                <button type="button" data-edit-expense="${escapeHtml(x.id)}" class="p-1 rounded-lg text-blue-600 hover:bg-blue-50" aria-label="수정"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button type="button" data-delete-expense="${escapeHtml(x.id)}" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50" aria-label="삭제"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>`;
+        }).join('') + `
+          <div class="flex items-center justify-between px-1 pt-1 text-sm">
+            <span class="font-semibold text-slate-600">${target.stop ? '이 일정' : '일정 외'} 합계 (${list.length}건)</span>
+            <span class="font-bold text-emerald-700 tabular-nums">${formatKRW(total)}</span>
+          </div>`;
+        if (window.lucide) lucide.createIcons();
+        hydrateReceiptThumbs(el);
+      }
+
+      function startEditExpense(id) {
+        const trip = getActiveTrip();
+        const target = expenseTarget(trip);
+        const x = target && target.list.find(e => e.id === id);
+        if (!x) return;
+        resetExpenseForm();
+        expenseEditingId = id;
+        document.getElementById('expense-form-title').textContent = '기록 고치기';
+        document.getElementById('btn-expense-submit').textContent = '고친 내용 저장';
+        document.getElementById('btn-expense-cancel-edit').classList.remove('hidden');
+        const d = currencyDigits(x.currency || 'KRW');
+        document.getElementById('input-expense-amount').value = Number(x.amount).toLocaleString('ko-KR', { maximumFractionDigits: d });
+        ensureCurrencyOption(x.currency || 'KRW');
+        document.getElementById('input-expense-currency').value = x.currency || 'KRW';
+        document.getElementById('input-expense-category').value = EXPENSE_CATEGORIES.includes(x.category) ? x.category : '기타';
+        document.getElementById('input-expense-memo').value = x.memo || '';
+        if (!target.stop) document.getElementById('input-expense-day').value = x.dayNumber ? String(x.dayNumber) : '';
+        if ((x.currency || 'KRW') !== 'KRW') {
+          krwTouched = true;
+          document.getElementById('input-expense-krw').value = expenseKrw(x).toLocaleString('ko-KR');
+        }
+        if (x.hasReceipt) receiptUrl(x.id).then(url => { if (url && expenseEditingId === id) setReceiptBox(url, '저장된 영수증 사진'); });
+        updateKrwPreview();
+        renderExpenseList();
+      }
+
+      async function handleReceiptFile(file) {
+        if (!file) return;
+        const seq = ++receiptSeq;
+        const trip = getActiveTrip();
+        const curSel = document.getElementById('input-expense-currency');
+        const hint = curSel.value && curSel.value !== 'KRW' ? curSel.value : guessTripCurrency(trip);
+        document.getElementById('receipt-candidates').classList.add('hidden');
+        setReceiptBox('data:image/gif;base64,R0lGODlhAQABAAAAACw=', '사진을 준비하는 중...');
+        let img;
+        try { img = await decodeImageFile(file); } catch (e) {
+          setReceiptStatus('사진을 열 수 없어요. 다른 사진을 골라 주세요.');
+          return;
+        }
+        const full = await drawScaled(img, 2600, 2.6e6, 0.82);
+        const thumb = await drawScaled(img, 1000, 1e6, 0.72);
+        if (img.close) img.close();
+        if (seq !== receiptSeq) return;
+        pendingReceipt = { blob: thumb };
+        receiptRemoved = false;
+        setReceiptBox(URL.createObjectURL(thumb), '<span class="font-semibold text-emerald-700">영수증을 읽는 중...</span> 몇 초 걸려요.');
+
+        let result = null, via = 'server', note = '';
+        if (SHARED_PROXY_URL) {
+          try {
+            const b64 = await blobToBase64(full);
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 30000);
+            const data = await readReceiptOnServer(b64, ctrl.signal);
+            clearTimeout(timer);
+            noteOcrUsage(data);
+            if (data && data.ok) result = data;
+            else if (data && data.limited) note = '이번 달 공용 서버 인식 한도(500장)를 다 써서 기기 안에서 읽어요.';
+            else note = '공용 서버에서 읽지 못해 기기 안에서 읽어요.';
+          } catch (e) {
+            note = '공용 서버에 연결하지 못해 기기 안에서 읽어요.';
+          }
+        }
+        if (seq !== receiptSeq) return;
+        if (!result) {
+          via = 'device';
+          setReceiptStatus(escapeHtml(note || '기기 안에서 읽어요.'));
+          try {
+            result = await readReceiptOnDevice(full, hint, msg => { if (seq === receiptSeq) setReceiptStatus(escapeHtml(note + ' ' + msg)); });
+          } catch (e) {
+            result = null;
+          }
+        }
+        if (seq !== receiptSeq) return;
+        if (!result || !result.words || !result.words.length) {
+          setReceiptStatus('영수증에서 글자를 찾지 못했어요. 밝은 곳에서 영수증 전체가 나오게 다시 찍거나, 금액을 직접 적어 주세요.');
+          return;
+        }
+        const parsed = window.TripFlowReceipt.parse({ words: result.words, text: result.text, locale: result.locale, hintCurrency: hint });
+        if (!parsed.amount) {
+          setReceiptStatus('합계 금액을 찾지 못했어요. 금액을 직접 적어 주세요.');
+          return;
+        }
+        applyReceiptAmount(parsed.amount, parsed.currency);
+        const memo = document.getElementById('input-expense-memo');
+        if (!memo.value.trim() && parsed.store) memo.value = parsed.store.slice(0, 60);
+        const sure = parsed.confident ? '' : ' 합계 표시를 못 찾아 가장 그럴듯한 금액을 넣었어요.';
+        setReceiptStatus(`<span class="font-bold text-emerald-700">${escapeHtml(formatMoney(parsed.amount, parsed.currency))}</span>을(를) 읽었어요.${sure} 맞는지 확인하고 <strong>기록하기</strong>를 눌러 주세요.${via === 'device' ? ' <span class="text-slate-400">(기기 안 인식)</span>' : ''}`);
+        const candEl = document.getElementById('receipt-candidates');
+        const others = parsed.candidates.filter(c => c.value !== parsed.amount).slice(0, 4);
+        if (others.length) {
+          candEl.innerHTML = `<span class="text-[11px] text-slate-500 self-center">다른 금액:</span>` + others.map(c => `
+            <button type="button" data-receipt-amount="${c.value}" data-receipt-currency="${escapeHtml(parsed.currency)}"
+              class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-[11px] font-semibold text-slate-700 tabular-nums">${escapeHtml(formatMoney(c.value, parsed.currency))}</button>`).join('');
+          candEl.classList.remove('hidden');
+        }
+      }
+
+      function applyReceiptAmount(value, currency) {
+        ensureCurrencyOption(currency);
+        document.getElementById('input-expense-currency').value = currency;
+        const d = currencyDigits(currency);
+        document.getElementById('input-expense-amount').value = Number(value).toLocaleString('ko-KR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+        krwTouched = false;
+        updateKrwPreview();
+      }
+
+      async function submitExpenseForm() {
+        const trip = getActiveTrip();
+        const target = expenseTarget(trip);
+        if (!target) return;
+        const amount = parseAmountInput(document.getElementById('input-expense-amount').value);
+        if (!Number.isFinite(amount) || amount <= 0) {
+          showToast('사용한 금액을 숫자로 적어 주세요.');
+          document.getElementById('input-expense-amount').focus();
+          return;
+        }
+        const currency = document.getElementById('input-expense-currency').value || 'KRW';
+        let krw = amount, rate = 1;
+        if (currency !== 'KRW') {
+          const typed = parseAmountInput(document.getElementById('input-expense-krw').value);
+          rate = krwPerUnit(currency);
+          if (krwTouched && Number.isFinite(typed) && typed > 0) { krw = Math.round(typed); rate = krw / amount; }
+          else if (rate) krw = Math.round(amount * rate);
+          else {
+            showToast('환율을 불러오지 못했어요. 원화 금액을 직접 적어 주세요.');
+            document.getElementById('input-expense-krw').focus();
+            return;
+          }
+        }
+        const prev = expenseEditingId ? target.list.find(e => e.id === expenseEditingId) : null;
+        const entry = {
+          id: prev ? prev.id : newId('exp'),
+          amount: Math.round(amount * 100) / 100,
+          currency,
+          krw: Math.round(krw),
+          rate: rate ? Math.round(rate * 10000) / 10000 : null,
+          category: document.getElementById('input-expense-category').value || '기타',
+          memo: document.getElementById('input-expense-memo').value.trim().slice(0, 60),
+          hasReceipt: prev ? Boolean(prev.hasReceipt) : false,
+          at: prev ? prev.at : new Date().toISOString()
+        };
+        if (!target.stop) {
+          const dv = document.getElementById('input-expense-day').value;
+          entry.dayNumber = dv ? Number(dv) : null;
+        }
+        if (pendingReceipt && pendingReceipt.blob) {
+          await receiptPut(entry.id, pendingReceipt.blob);
+          entry.hasReceipt = true;
+        } else if (receiptRemoved && prev && prev.hasReceipt) {
+          receiptDelete(entry.id);
+          entry.hasReceipt = false;
+        }
+        if (prev) target.list[target.list.indexOf(prev)] = entry;
+        else target.list.push(entry);
+        trip.lastExpenseCurrency = currency;
+        saveTrips();
+        showToast(prev ? '사용 금액을 고쳤어요.' : `${formatMoney(entry.amount, currency)}${currency !== 'KRW' ? ' (≈ ' + formatKRW(entry.krw) + ')' : ''} 기록했어요.`);
+        resetExpenseForm();
+        renderExpenseList();
+        refreshAfterExpenseChange();
+      }
+
+      function deleteExpense(id) {
+        const trip = getActiveTrip();
+        const target = expenseTarget(trip);
+        const x = target && target.list.find(e => e.id === id);
+        if (!x) return;
+        openConfirm('사용 금액 삭제', `${formatMoney(x.amount, x.currency)} 기록을 지울까요?`, function () {
+          const t2 = expenseTarget(getActiveTrip());
+          if (!t2) return;
+          const i = t2.list.findIndex(e => e.id === id);
+          if (i !== -1) t2.list.splice(i, 1);
+          if (x.hasReceipt) receiptDelete(id);
+          if (expenseEditingId === id) resetExpenseForm();
+          saveTrips();
+          renderExpenseList();
+          refreshAfterExpenseChange();
+          showToast('기록을 지웠어요.');
+        });
+      }
+
+      // Update what is on screen without re-fitting the map.
+      function refreshAfterExpenseChange() {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        if (state.activePage === 'view') {
+          updateViewStats(trip);
+          renderTimeline(getVisibleDays(trip));
+        } else if (state.activePage === 'expense') {
+          renderExpensePage(trip);
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ---- expense summary page ----
+      function barRow(label, color, krw, share, extraLeft, title, marker) {
+        const pct = Math.max(0, Math.min(100, share));
+        return `
+          <div class="space-y-1" title="${escapeHtml(title)}">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="flex items-center gap-1.5 font-semibold text-slate-700 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color:${color};"></span>
+                <span class="truncate">${escapeHtml(label)}</span>
+                ${extraLeft || ''}
+              </span>
+              <span class="shrink-0 tabular-nums"><strong class="text-slate-900">${formatKRW(krw)}</strong></span>
+            </div>
+            <div class="relative h-2.5 rounded-sm bg-slate-100">
+              <div class="h-full" style="width:${pct}%;background-color:${color};border-radius:0 4px 4px 0;"></div>
+              ${marker || ''}
+            </div>
+          </div>`;
+      }
+
+      function renderExpensePage(trip) {
+        const entries = collectTripExpenses(trip);
+        const total = entries.reduce((a, e) => a + expenseKrw(e.x), 0);
+        let budget = 0;
+        trip.days.forEach(d => d.stops.forEach(s => { budget += Number(s.budget) || 0; }));
+        const dates = trip.startDate && trip.endDate ? ` · ${trip.startDate} ~ ${trip.endDate}` : '';
+        document.getElementById('expense-trip-label').textContent = `${trip.title || '제목 없는 여행'}${dates}`;
+        document.getElementById('exp-total').textContent = formatKRW(total);
+        const receipts = entries.filter(e => e.x.hasReceipt).length;
+        document.getElementById('exp-count').textContent = entries.length ? `${entries.length}건 기록${receipts ? ` · 영수증 ${receipts}장` : ''}` : '기록 없음';
+        document.getElementById('exp-budget').textContent = formatKRW(budget);
+        const diffEl = document.getElementById('exp-diff');
+        const diff = total - budget;
+        if (!budget || !entries.length) { diffEl.textContent = budget ? '아직 사용 기록이 없어요' : '예상 경비 없음'; diffEl.className = 'text-[11px] font-semibold text-slate-400'; }
+        else if (diff > 0) { diffEl.textContent = `예상보다 ${formatKRW(diff)} 더 썼어요`; diffEl.className = 'text-[11px] font-semibold text-rose-600'; }
+        else if (diff < 0) { diffEl.textContent = `예상보다 ${formatKRW(-diff)} 덜 썼어요`; diffEl.className = 'text-[11px] font-semibold text-emerald-700'; }
+        else { diffEl.textContent = '예상과 똑같아요'; diffEl.className = 'text-[11px] font-semibold text-slate-500'; }
+        const nDays = Math.max(1, trip.days.length);
+        document.getElementById('exp-per-day').textContent = formatKRW(Math.round(total / nDays));
+        document.getElementById('exp-days').textContent = `${nDays}일 기준`;
+        const people = Math.max(1, Math.min(50, Number(trip.expensePeople) || 1));
+        document.getElementById('exp-people').textContent = `${people}명`;
+        document.getElementById('exp-per-person').textContent = formatKRW(Math.round(total / people));
+
+        const empty = entries.length === 0;
+        document.getElementById('expense-empty').classList.toggle('hidden', !empty);
+        document.getElementById('expense-charts').classList.toggle('hidden', empty);
+        document.getElementById('expense-detail-card').classList.toggle('hidden', empty);
+        if (empty) { document.getElementById('expense-currency-card').classList.add('hidden'); return; }
+
+        // by category
+        const byCat = EXPENSE_CATEGORIES.map(c => ({ c, krw: 0, n: 0 }));
+        entries.forEach(e => {
+          const row = byCat.find(r => r.c === e.x.category) || byCat[byCat.length - 1];
+          row.krw += expenseKrw(e.x); row.n += 1;
+        });
+        const cats = byCat.filter(r => r.n > 0).sort((a, b) => b.krw - a.krw);
+        const catMax = Math.max(1, ...cats.map(r => r.krw));
+        document.getElementById('exp-by-category').innerHTML = cats.map(r => {
+          const share = total ? Math.round(r.krw / total * 100) : 0;
+          return barRow(r.c, EXPENSE_COLORS[r.c], r.krw, r.krw / catMax * 100,
+            `<span class="text-[11px] font-normal text-slate-400">${r.n}건 · ${share}%</span>`, `${r.c} ${formatKRW(r.krw)} (${share}%) · ${r.n}건`);
+        }).join('');
+
+        // by day (spent vs. planned budget tick)
+        const dayRows = trip.days.map(d => ({
+          label: `Day ${d.dayNumber}`, color: getDayColor(d.dayNumber),
+          krw: entries.filter(e => e.dayNumber === d.dayNumber).reduce((a, e) => a + expenseKrw(e.x), 0),
+          budget: d.stops.reduce((a, s) => a + (Number(s.budget) || 0), 0),
+          date: dayDateLabel(trip, d.dayNumber)
+        }));
+        const noDay = entries.filter(e => !e.dayNumber).reduce((a, e) => a + expenseKrw(e.x), 0);
+        if (noDay > 0) dayRows.push({ label: '일정 외', color: '#94a3b8', krw: noDay, budget: 0, date: '' });
+        const dayMax = Math.max(1, ...dayRows.map(r => Math.max(r.krw, r.budget)));
+        document.getElementById('exp-by-day').innerHTML = dayRows.map(r => {
+          const tick = r.budget > 0 ? `<span class="absolute -top-0.5 -bottom-0.5 w-0.5 bg-slate-500 rounded" style="left:calc(${Math.min(100, r.budget / dayMax * 100)}% - 1px);" aria-hidden="true"></span>` : '';
+          const sub = `<span class="text-[11px] font-normal text-slate-400">${r.date ? escapeHtml(r.date.slice(5)) + ' · ' : ''}${r.budget > 0 ? '예상 ' + formatKRW(r.budget) : ''}</span>`;
+          return barRow(r.label, r.color, r.krw, r.krw / dayMax * 100, sub, `${r.label} 사용 ${formatKRW(r.krw)}${r.budget ? ' · 예상 ' + formatKRW(r.budget) : ''}`, tick);
+        }).join('') + (dayRows.some(r => r.budget > 0) ? `<p class="text-[11px] text-slate-400 flex items-center gap-1.5"><span class="inline-block w-0.5 h-3 bg-slate-500 rounded"></span>세로선 = 그날 예상 경비</p>` : '');
+
+        // by currency
+        const curMap = {};
+        entries.forEach(e => {
+          const c = e.x.currency || 'KRW';
+          if (!curMap[c]) curMap[c] = { amount: 0, krw: 0, n: 0 };
+          curMap[c].amount += Number(e.x.amount) || 0; curMap[c].krw += expenseKrw(e.x); curMap[c].n += 1;
+        });
+        const curCodes = Object.keys(curMap);
+        const curCard = document.getElementById('expense-currency-card');
+        if (curCodes.length > 1 || (curCodes.length === 1 && curCodes[0] !== 'KRW')) {
+          curCard.classList.remove('hidden');
+          document.getElementById('exp-by-currency').innerHTML = curCodes.sort((a, b) => curMap[b].krw - curMap[a].krw).map(c => `
+            <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500">${escapeHtml(c)} · ${curMap[c].n}건</div>
+              <div class="text-sm font-bold text-slate-900 tabular-nums">${escapeHtml(formatMoney(curMap[c].amount, c))}</div>
+              ${c !== 'KRW' ? `<div class="text-[11px] text-slate-500 tabular-nums">≈ ${formatKRW(curMap[c].krw)}</div>` : ''}
+            </div>`).join('');
+        } else {
+          curCard.classList.add('hidden');
+        }
+
+        // detail, grouped by category
+        document.getElementById('exp-detail').innerHTML = cats.map(r => {
+          const items = entries.filter(e => (EXPENSE_CATEGORIES.includes(e.x.category) ? e.x.category : '기타') === r.c)
+            .sort((a, b) => (a.dayNumber || 99) - (b.dayNumber || 99));
+          return `
+            <details open class="group rounded-xl border border-slate-200 overflow-hidden">
+              <summary class="list-none cursor-pointer flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50">
+                <span class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-sm" style="background-color:${EXPENSE_COLORS[r.c]};"></span>${escapeHtml(r.c)}
+                  <span class="text-[11px] font-normal text-slate-500">${r.n}건</span>
+                </span>
+                <span class="flex items-center gap-1.5 text-sm font-bold text-slate-900 tabular-nums">${formatKRW(r.krw)}
+                  <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition group-open:rotate-180"></i>
+                </span>
+              </summary>
+              <div class="divide-y divide-slate-100">
+                ${items.map(e => `
+                  <button type="button" data-open-expense="${escapeHtml(e.x.id)}" data-stop-id="${e.stop ? escapeHtml(e.stop.id) : ''}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-emerald-50/40 transition">
+                    ${e.x.hasReceipt ? `<span class="shrink-0 w-8 h-10 rounded-md overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center">
+                        <img data-receipt-id="${escapeHtml(e.x.id)}" alt="" class="hidden w-full h-full object-cover" />
+                        <i data-receipt-ph data-lucide="receipt" class="w-3.5 h-3.5 text-slate-400"></i></span>` : ''}
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-xs font-semibold text-slate-800 truncate">${e.dayNumber ? 'Day ' + e.dayNumber + ' · ' : ''}${escapeHtml(e.stop ? e.stop.name : '일정 외 지출')}</span>
+                      <span class="block text-[11px] text-slate-500 truncate">${escapeHtml(e.x.memo || '')}</span>
+                    </span>
+                    <span class="text-right shrink-0">
+                      <span class="block text-sm font-bold text-slate-900 tabular-nums">${escapeHtml(formatMoney(e.x.amount, e.x.currency))}</span>
+                      ${(e.x.currency || 'KRW') !== 'KRW' ? `<span class="block text-[11px] text-slate-500 tabular-nums">≈ ${formatKRW(expenseKrw(e.x))}</span>` : ''}
+                    </span>
+                  </button>`).join('')}
+              </div>
+            </details>`;
+        }).join('');
+        hydrateReceiptThumbs(document.getElementById('exp-detail'));
+      }
+
+      function exportExpenseCsv(trip) {
+        const entries = collectTripExpenses(trip);
+        if (!entries.length) { showToast('내보낼 사용 기록이 없어요.'); return; }
+        const rows = [['날짜', 'Day', '일정', '분류', '메모', '금액', '통화', '원화 환산', '적용 환율(1단위당 원)', '영수증 사진']];
+        entries.sort((a, b) => (a.dayNumber || 99) - (b.dayNumber || 99)).forEach(({ x, stop, dayNumber }) => {
+          rows.push([dayDateLabel(trip, dayNumber), dayNumber ? `Day ${dayNumber}` : '일정 외', stop ? stop.name : '일정 외 지출',
+            x.category || '기타', x.memo || '', x.amount, x.currency || 'KRW', expenseKrw(x),
+            (x.currency || 'KRW') === 'KRW' ? 1 : (x.rate || ''), x.hasReceipt ? '있음' : '']);
+        });
+        const total = entries.reduce((a, e) => a + expenseKrw(e.x), 0);
+        rows.push([]);
+        EXPENSE_CATEGORIES.forEach(c => {
+          const sum = entries.filter(e => e.x.category === c).reduce((a, e) => a + expenseKrw(e.x), 0);
+          if (sum) rows.push(['', '', '', c + ' 합계', '', '', '', sum]);
+        });
+        rows.push(['', '', '', '총 합계', '', '', '', total]);
+        const people = Math.max(1, Number(trip.expensePeople) || 1);
+        if (people > 1) rows.push(['', '', '', `1인당 (${people}명)`, '', '', '', Math.round(total / people)]);
+        const csv = '﻿' + rows.map(r => r.map(v => {
+          const s = v === null || v === undefined ? '' : String(v);
+          return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }).join(',')).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${String(trip.title || 'TripFlow').replace(/[\\/:*?"<>|]+/g, ' ').trim()}_경비.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('경비 내역을 CSV(엑셀)로 내보냈어요.');
+      }
+
+      // ---- copy a trip ("제목_사본"), everything else identical ----
+      function copyActiveTrip() {
+        const src = getActiveTrip();
+        if (!src) return;
+        const copy = JSON.parse(JSON.stringify(src));
+        const receiptPairs = [];
+        copy.id = newId('trip');
+        copy.title = `${src.title || '제목 없는 여행'}_사본`;
+        const renewExpenses = list => (list || []).forEach(x => {
+          const oldId = x.id;
+          x.id = newId('exp');
+          if (x.hasReceipt) receiptPairs.push([oldId, x.id]);
+        });
+        copy.days.forEach(d => d.stops.forEach(s => { s.id = newId('stop'); renewExpenses(s.expenses); }));
+        (copy.checklist || []).forEach(c => { c.id = newId('chk'); });
+        renewExpenses(copy.extraExpenses);
+        const idx = state.trips.findIndex(t => t.id === src.id);
+        state.trips.splice(idx + 1, 0, copy);
+        state.activeTripId = copy.id;
+        state.viewSelectedDay = 'all';
+        state.editSelectedDay = copy.days[0] ? copy.days[0].dayNumber : 1;
+        resetStopForm();
+        saveTrips();
+        closeTripDropdown();
+        renderAll();
+        receiptPairs.forEach(([a, b]) => receiptCopy(a, b));
+        showToast(`"${copy.title}"을(를) 만들었어요. 지금 이 사본을 편집하고 있어요.`);
+      }
+
       // ==================== EVENT LISTENERS ====================
       function bindEvents() {
         // Trip title toggle dropdown
@@ -3342,15 +4951,18 @@
         document.getElementById('btn-new-trip-dropdown').addEventListener('click', createNewTrip);
         document.getElementById('btn-edit-new-trip').addEventListener('click', createNewTrip);
 
-        // Page navigation
-        document.getElementById('nav-view-btn').addEventListener('click', function () {
-          state.activePage = 'view';
+        // Page navigation (header tabs, phone bottom tabs, and the "실제 사용" tile)
+        document.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-nav-page]');
+          if (!btn) return;
+          const page = btn.getAttribute('data-nav-page');
+          if (!['view', 'edit', 'expense'].includes(page)) return;
+          const changed = state.activePage !== page;
+          state.activePage = page;
           renderAll();
+          if (changed) window.scrollTo({ top: 0, behavior: 'auto' });
         });
-        document.getElementById('nav-edit-btn').addEventListener('click', function () {
-          state.activePage = 'edit';
-          renderAll();
-        });
+        document.getElementById('btn-edit-copy-trip').addEventListener('click', copyActiveTrip);
         // Contextual Nearby / Route Recommendation Modal Listeners
         document.getElementById('btn-close-nearby-rec').addEventListener('click', closeNearbyRecommendModal);
         document.getElementById('modal-nearby-rec').addEventListener('click', function (e) {
@@ -3460,10 +5072,12 @@
           renderAll();
         });
 
-        // Fit map bounds
+        // Fit map bounds (also lets go of a selected stop)
         document.getElementById('btn-fit-bounds').addEventListener('click', function () {
           const trip = getActiveTrip();
           if (!trip) return;
+          clearStopSelection(false);
+          if (mapCollapsed) setMapCollapsed(false);
           const visibleDays = state.viewSelectedDay === 'all'
             ? trip.days
             : trip.days.filter(d => d.dayNumber === state.viewSelectedDay);
@@ -3533,10 +5147,118 @@
             return;
           }
 
+          const expBtn = e.target.closest('[data-expense-stop]');
+          if (expBtn) {
+            e.stopPropagation();
+            openExpenseModal({ kind: 'stop', stopId: expBtn.getAttribute('data-expense-stop') });
+            return;
+          }
+
           if (e.target.closest('[data-stop-link]')) return;
           const card = e.target.closest('[data-focus-stop]');
           if (!card) return;
-          focusStopOnMap(card.getAttribute('data-focus-stop'));
+          toggleStopSelection(card.getAttribute('data-focus-stop'));
+        });
+        document.getElementById('view-timeline-container').addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          const card = e.target.closest('[data-focus-stop]');
+          if (!card || e.target !== card) return;
+          e.preventDefault();
+          toggleStopSelection(card.getAttribute('data-focus-stop'));
+        });
+        document.getElementById('btn-toggle-map').addEventListener('click', function () {
+          setMapCollapsed(!mapCollapsed);
+        });
+
+        // ---- Actual spending modal ----
+        document.getElementById('btn-close-expense').addEventListener('click', closeExpenseModal);
+        document.getElementById('modal-expense').addEventListener('click', function (e) {
+          if (e.target === this) closeExpenseModal();
+        });
+        document.getElementById('expense-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          submitExpenseForm();
+        });
+        document.getElementById('input-receipt-file').addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          handleReceiptFile(file);
+          e.target.value = '';
+        });
+        document.getElementById('btn-receipt-remove').addEventListener('click', function () {
+          receiptSeq += 1;
+          pendingReceipt = null;
+          receiptRemoved = true;
+          setReceiptBox(null);
+        });
+        document.getElementById('receipt-candidates').addEventListener('click', function (e) {
+          const b = e.target.closest('[data-receipt-amount]');
+          if (!b) return;
+          applyReceiptAmount(Number(b.getAttribute('data-receipt-amount')), b.getAttribute('data-receipt-currency'));
+        });
+        document.getElementById('input-expense-amount').addEventListener('input', updateKrwPreview);
+        document.getElementById('input-expense-currency').addEventListener('change', function () {
+          krwTouched = false;
+          updateKrwPreview();
+          if (!krwPerUnit(this.value)) loadFxRates().then(updateKrwPreview);
+        });
+        document.getElementById('input-expense-krw').addEventListener('input', function () {
+          krwTouched = this.value.trim() !== '';
+        });
+        document.getElementById('btn-expense-cancel-edit').addEventListener('click', function () {
+          resetExpenseForm();
+          renderExpenseList();
+        });
+        document.getElementById('expense-list').addEventListener('click', function (e) {
+          const ed = e.target.closest('[data-edit-expense]');
+          if (ed) { startEditExpense(ed.getAttribute('data-edit-expense')); return; }
+          const del = e.target.closest('[data-delete-expense]');
+          if (del) { deleteExpense(del.getAttribute('data-delete-expense')); return; }
+          const view = e.target.closest('[data-view-receipt]');
+          if (view) openReceiptViewer(view.getAttribute('data-view-receipt'));
+        });
+        document.getElementById('receipt-thumb').addEventListener('click', function () {
+          if (this.src && !this.src.startsWith('data:')) {
+            document.getElementById('receipt-view-img').src = this.src;
+            document.getElementById('modal-receipt-view').classList.remove('hidden');
+          }
+        });
+        async function openReceiptViewer(id) {
+          const url = await receiptUrl(id);
+          if (!url) { showToast('이 기기에는 영수증 사진이 없어요.'); return; }
+          document.getElementById('receipt-view-img').src = url;
+          document.getElementById('modal-receipt-view').classList.remove('hidden');
+        }
+        document.getElementById('modal-receipt-view').addEventListener('click', function () {
+          this.classList.add('hidden');
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key !== 'Escape') return;
+          const viewer = document.getElementById('modal-receipt-view');
+          if (!viewer.classList.contains('hidden')) { viewer.classList.add('hidden'); return; }
+          if (!document.getElementById('modal-expense').classList.contains('hidden')) closeExpenseModal();
+        });
+
+        // ---- Expense summary page ----
+        document.getElementById('btn-add-extra-expense').addEventListener('click', function () {
+          openExpenseModal({ kind: 'extra' });
+        });
+        document.getElementById('btn-export-expense-csv').addEventListener('click', function () {
+          exportExpenseCsv(getActiveTrip());
+        });
+        function changePeople(delta) {
+          const trip = getActiveTrip();
+          if (!trip) return;
+          trip.expensePeople = Math.max(1, Math.min(50, (Number(trip.expensePeople) || 1) + delta));
+          saveTrips();
+          renderExpensePage(trip);
+        }
+        document.getElementById('btn-people-minus').addEventListener('click', () => changePeople(-1));
+        document.getElementById('btn-people-plus').addEventListener('click', () => changePeople(1));
+        document.getElementById('exp-detail').addEventListener('click', function (e) {
+          const b = e.target.closest('[data-open-expense]');
+          if (!b) return;
+          const stopId = b.getAttribute('data-stop-id');
+          openExpenseModal(stopId ? { kind: 'stop', stopId } : { kind: 'extra' }, b.getAttribute('data-open-expense'));
         });
 
         // View checklist toggle
@@ -3574,6 +5296,7 @@
           }
           const trip = getActiveTrip();
           openConfirm('여행 삭제', `"${trip.title}" 일정을 삭제하시겠습니까?`, function () {
+            collectTripExpenses(trip).forEach(e => { if (e.x.hasReceipt) receiptDelete(e.x.id); });
             state.trips = state.trips.filter(t => t.id !== trip.id);
             state.activeTripId = state.trips[0].id;
             state.viewSelectedDay = 'all';
@@ -3653,8 +5376,15 @@
             return;
           }
           openConfirm('날짜 삭제', `Day ${state.editSelectedDay}의 모든 장소를 삭제하시겠습니까?`, function () {
-            trip.days = trip.days.filter(d => d.dayNumber !== state.editSelectedDay);
+            const removed = state.editSelectedDay;
+            const gone = trip.days.find(d => d.dayNumber === removed);
+            if (gone) gone.stops.forEach(st => deleteReceiptsOf(st.expenses));
+            trip.days = trip.days.filter(d => d.dayNumber !== removed);
             trip.days.forEach((d, idx) => { d.dayNumber = idx + 1; });
+            (trip.extraExpenses || []).forEach(x => {
+              if (x.dayNumber === removed) x.dayNumber = null;
+              else if (x.dayNumber > removed) x.dayNumber -= 1;
+            });
             state.editSelectedDay = 1;
             resetStopForm();
             saveTrips();
@@ -3718,7 +5448,10 @@
 
           if (state.editingStopId) {
             const idx = day.stops.findIndex(s => s.id === state.editingStopId);
-            if (idx !== -1) day.stops[idx] = stopData;
+            if (idx !== -1) {
+              if (day.stops[idx].expenses) stopData.expenses = day.stops[idx].expenses;
+              day.stops[idx] = stopData;
+            }
             showToast('장소 정보가 수정되었습니다.');
           } else {
             day.stops.push(stopData);
@@ -3786,7 +5519,9 @@
             const id = delBtn.getAttribute('data-delete-stop');
             const stop = day.stops.find(s => s.id === id);
             if (!stop) return;
-            openConfirm('장소 삭제', `"${stop.name}" 일정을 삭제하시겠습니까?`, function () {
+            const spentNote = (stop.expenses || []).length ? ` 기록된 사용 금액 ${(stop.expenses || []).length}건도 함께 지워져요.` : '';
+            openConfirm('장소 삭제', `"${stop.name}" 일정을 삭제하시겠습니까?${spentNote}`, function () {
+              deleteReceiptsOf(stop.expenses);
               day.stops = day.stops.filter(s => s.id !== id);
               if (state.editingStopId === id) resetStopForm();
               saveTrips();
@@ -3875,6 +5610,7 @@
           document.getElementById('api-test-result').classList.add('hidden');
           updateApiStatusBadges();
           updateGoogleUsageLabel();
+          updateOcrUsageLabel();
           refreshGoogleUsage();
           document.getElementById('modal-api-settings').classList.remove('hidden');
         }

@@ -1,5 +1,5 @@
 /**
- * TripFlow 장소 검색 공용 서버 (Google Apps Script 웹 앱) — Google Places + 카카오 로컬
+ * TripFlow 공용 서버 (Google Apps Script 웹 앱) — Google Places + 카카오 로컬 + 영수증 인식 + 환율
  *
  * - 가족·친구 누가, 어느 브라우저·기기에서 검색하든 Google·카카오 호출은 모두 여기를 거칩니다.
  *   그래서 아무도 키를 입력할 필요가 없습니다.
@@ -10,6 +10,10 @@
  *   GOOGLE_PLACES_KEY: Google 키 (API 제한: Places API (New))
  *   KAKAO_REST_KEY: 카카오 REST API 키 (카카오는 무료 한도 안에서 요금이 없어 횟수를 세지 않습니다)
  * - 같은 장소·반경 검색은 30분 동안 저장해 두고 다시 쓰며, 이때는 Google을 부르지 않아 횟수도 늘지 않습니다.
+ * - 영수증 인식(Google Cloud Vision, 문서 텍스트 인식)도 여기서 한 달 OCR_MONTHLY_LIMIT 장까지만 부릅니다.
+ *   Vision은 매달 1,000장까지 무료라 이 한도 안에서는 요금이 나오지 않습니다. 한도가 차면 앱이 기기 안에서 읽습니다.
+ *   키: GOOGLE_VISION_KEY (없으면 GOOGLE_PLACES_KEY 를 씁니다 — 이 키의 API 제한에 Cloud Vision API 를 추가해 두세요)
+ * - 환율은 ExchangeRate-API 공개 주소(키 없음, 하루 1번 갱신)에서 받아 6시간 저장해 둡니다.
  *
  * 배포: [배포 > 새 배포 > 웹 앱], 실행 사용자 "나", 액세스 권한 "모든 사용자".
  * 코드를 바꾼 뒤에는 [배포 > 배포 관리 > 수정 > 버전: 새 버전]으로 다시 배포해야 같은 주소에 반영됩니다.
@@ -31,6 +35,9 @@ const CATEGORY_TYPES = {
 // Kakao Local requests the app may ask for: category/keyword search only, plain query strings.
 const KAKAO_PATH_RE = /^\/v2\/local\/search\/(category|keyword)\.json\?[A-Za-z0-9_=&%.\-]+$/;
 const KAKAO_MAX_REQS = 40;
+const OCR_MONTHLY_LIMIT = 500;
+const OCR_MAX_BASE64 = 7 * 1024 * 1024;
+const FX_CACHE_SECONDS = 6 * 60 * 60;
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
@@ -42,6 +49,8 @@ function doGet(e) {
       out = nearby_(p, false);
     } else if (p.action === 'test') {
       out = nearby_({ cat: '맛집', lat: '33.5097', lng: '126.5219', radius: '2000' }, true);
+    } else if (p.action === 'fx') {
+      out = fx_();
     } else {
       out = { ok: false, error: 'unknown_action' };
     }
@@ -59,6 +68,8 @@ function doPost(e) {
   try {
     if (body.action === 'kakao') {
       out = kakao_(body.reqs);
+    } else if (body.action === 'receipt') {
+      out = receipt_(body.image);
     } else {
       out = { ok: false, error: 'unknown_action' };
     }
@@ -115,8 +126,8 @@ function kakao_(reqs) {
   return { ok: true, results: results };
 }
 
-function monthKey_() {
-  return 'count_' + Utilities.formatDate(new Date(), BILLING_TZ, 'yyyy-MM');
+function monthKey_(prefix) {
+  return (prefix || 'count') + '_' + Utilities.formatDate(new Date(), BILLING_TZ, 'yyyy-MM');
 }
 
 function usedThisMonth_(props) {
@@ -131,25 +142,103 @@ function usage_() {
     limit: MONTHLY_LIMIT,
     month: monthKey_().slice(6),
     keyConfigured: Boolean(props.getProperty('GOOGLE_PLACES_KEY')),
-    kakaoConfigured: Boolean(props.getProperty('KAKAO_REST_KEY'))
+    kakaoConfigured: Boolean(props.getProperty('KAKAO_REST_KEY')),
+    ocrUsed: Number(props.getProperty(monthKey_('ocr')) || 0),
+    ocrLimit: OCR_MONTHLY_LIMIT,
+    visionConfigured: Boolean(props.getProperty('GOOGLE_VISION_KEY') || props.getProperty('GOOGLE_PLACES_KEY'))
   };
 }
 
 // Count one Google call before making it. Locked so simultaneous searches from
 // different devices can never push the month past MONTHLY_LIMIT.
-function reserve_() {
+function reserve_(prefix, limit) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const props = PropertiesService.getScriptProperties();
-    const key = monthKey_();
+    const key = monthKey_(prefix);
+    const max = limit || MONTHLY_LIMIT;
     const used = Number(props.getProperty(key) || 0);
-    if (used >= MONTHLY_LIMIT) return { allowed: false, used: used };
+    if (used >= max) return { allowed: false, used: used };
     props.setProperty(key, String(used + 1));
     return { allowed: true, used: used + 1 };
   } finally {
     lock.releaseLock();
   }
+}
+
+// Give a slot back when Google refused the call (refused calls are not billed).
+function release_(prefix) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = monthKey_(prefix);
+    const used = Number(props.getProperty(key) || 0);
+    if (used > 0) props.setProperty(key, String(used - 1));
+    return used > 0 ? used - 1 : 0;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Receipt photo (base64 JPEG) -> words with their corner points, for the app to find the total.
+function receipt_(image) {
+  const props = PropertiesService.getScriptProperties();
+  const apiKey = props.getProperty('GOOGLE_VISION_KEY') || props.getProperty('GOOGLE_PLACES_KEY');
+  if (!apiKey) return { ok: false, error: 'not_configured' };
+  const b64 = String(image || '').replace(/^data:image\/[a-z+]+;base64,/i, '');
+  if (!b64 || b64.length > OCR_MAX_BASE64 || !/^[A-Za-z0-9+\/=]+$/.test(b64)) return { ok: false, error: 'bad_request' };
+
+  const slot = reserve_('ocr', OCR_MONTHLY_LIMIT);
+  if (!slot.allowed) return { ok: false, limited: true, used: slot.used, limit: OCR_MONTHLY_LIMIT };
+
+  const res = UrlFetchApp.fetch('https://vision.googleapis.com/v1/images:annotate?key=' + encodeURIComponent(apiKey), {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ requests: [{ image: { content: b64 }, features: [{ type: 'DOCUMENT_TEXT_DETECTION' }] }] }),
+    muteHttpExceptions: true
+  });
+  const status = res.getResponseCode();
+  let data = {};
+  try { data = JSON.parse(res.getContentText() || '{}'); } catch (err) { data = {}; }
+  const r0 = (data.responses && data.responses[0]) || {};
+  if (status !== 200 || r0.error) {
+    const used = release_('ocr');
+    const message = (r0.error && r0.error.message) || (data.error && data.error.message) || ('HTTP ' + status);
+    return { ok: false, status: status, error: message, used: used, limit: OCR_MONTHLY_LIMIT };
+  }
+  const ann = r0.textAnnotations || [];
+  const words = ann.slice(1, 1500).map(function (a) {
+    const v = (a.boundingPoly && a.boundingPoly.vertices) || [];
+    const out = [a.description || ''];
+    for (let i = 0; i < 4; i++) { out.push(Math.round((v[i] && v[i].x) || 0), Math.round((v[i] && v[i].y) || 0)); }
+    return out;
+  });
+  return {
+    ok: true,
+    used: slot.used,
+    limit: OCR_MONTHLY_LIMIT,
+    locale: (ann[0] && ann[0].locale) || '',
+    text: String((ann[0] && ann[0].description) || '').slice(0, 12000),
+    words: words
+  };
+}
+
+// Exchange rates: units of each currency per 1 KRW (rates By Exchange Rate API, https://www.exchangerate-api.com)
+function fx_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('fx|KRW');
+  if (hit) return JSON.parse(hit);
+  const res = UrlFetchApp.fetch('https://open.er-api.com/v6/latest/KRW', { muteHttpExceptions: true });
+  let data = {};
+  try { data = JSON.parse(res.getContentText() || '{}'); } catch (err) { data = {}; }
+  if (res.getResponseCode() !== 200 || data.result !== 'success' || !data.rates) {
+    return { ok: false, error: (data && data['error-type']) || ('HTTP ' + res.getResponseCode()) };
+  }
+  const out = { ok: true, base: 'KRW', rates: data.rates, updated: data.time_last_update_utc || '', source: 'ExchangeRate-API' };
+  try { cache.put('fx|KRW', JSON.stringify(out), FX_CACHE_SECONDS); } catch (err) { /* skip */ }
+  return out;
 }
 
 function nearby_(p, isTest) {
