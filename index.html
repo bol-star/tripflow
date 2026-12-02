@@ -3,21 +3,110 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#1F3A5F" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%20aria-hidden%3D%22true%22%20focusable%3D%22false%22%3E%3Crect%20x%3D%2216.5%22%20y%3D%224.5%22%20width%3D%2215%22%20height%3D%2210%22%20rx%3D%224.5%22%20fill%3D%22none%22%20stroke%3D%22%231F3A5F%22%20stroke-width%3D%223%22/%3E%3Crect%20x%3D%227%22%20y%3D%2212%22%20width%3D%2234%22%20height%3D%2228%22%20rx%3D%228.5%22%20fill%3D%22%23D2473B%22%20stroke%3D%22%231F3A5F%22%20stroke-width%3D%222.4%22/%3E%3Crect%20x%3D%2230.5%22%20y%3D%2214.8%22%20width%3D%228%22%20height%3D%226.2%22%20rx%3D%221.6%22%20fill%3D%22%23E8B23A%22%20transform%3D%22rotate%289%2034.5%2017.9%29%22/%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2225.5%22%20r%3D%222.7%22%20fill%3D%22%231F3A5F%22/%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2225.5%22%20r%3D%222.7%22%20fill%3D%22%231F3A5F%22/%3E%3Ccircle%20cx%3D%2218.9%22%20cy%3D%2224.6%22%20r%3D%22.9%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2230.9%22%20cy%3D%2224.6%22%20r%3D%22.9%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2213.2%22%20cy%3D%2230.6%22%20r%3D%222.3%22%20fill%3D%22%23F4A193%22/%3E%3Ccircle%20cx%3D%2234.8%22%20cy%3D%2230.6%22%20r%3D%222.3%22%20fill%3D%22%23F4A193%22/%3E%3Cpath%20d%3D%22M20.6%2030.8q3.4%203.1%206.8%200%22%20stroke%3D%22%231F3A5F%22%20stroke-width%3D%222.3%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%2243.2%22%20r%3D%223%22%20fill%3D%22%231F3A5F%22/%3E%3Ccircle%20cx%3D%2233%22%20cy%3D%2243.2%22%20r%3D%223%22%20fill%3D%22%231F3A5F%22/%3E%3C/svg%3E" />
   <title>TripFlow — 여행 스케쥴 &amp; 경로 플래너</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Passport theme: navy ink, stamp red, mustard, visa green. Tailwind's color names are re-pointed here so every screen follows. -->
+  <script id="tf-theme" type="application/json">{"colors": {"slate": {"50": "#F4F7FA", "100": "#E9EFF5", "200": "#D6E0EA", "300": "#B7C5D3", "400": "#8797A9", "500": "#5E7087", "600": "#46576D", "700": "#364558", "800": "#263446", "900": "#172436", "950": "#0D1724"}, "blue": {"50": "#EEF3F9", "100": "#DAE5F1", "200": "#B6CAE2", "300": "#87A6CB", "400": "#5A80B0", "500": "#3A64A0", "600": "#26497C", "700": "#1F3A5F", "800": "#182E4C", "900": "#12233A", "950": "#0B1626"}, "rose": {"50": "#FCEFED", "100": "#F9DCD8", "200": "#F2B8B0", "300": "#E88E82", "400": "#DD6658", "500": "#D2473B", "600": "#B9392E", "700": "#962E25", "800": "#75241D", "900": "#561B16", "950": "#3A110D"}, "amber": {"50": "#FDF7E6", "100": "#FBEDC4", "200": "#F6DA8C", "300": "#EFC456", "400": "#E8B23A", "500": "#D19A1E", "600": "#B07D12", "700": "#8C620F", "800": "#6B4A0D", "900": "#4F370B", "950": "#33230A"}, "emerald": {"50": "#ECF6F0", "100": "#D2EBDD", "200": "#A7D6BB", "300": "#74BB93", "400": "#4A9E72", "500": "#2E8B57", "600": "#247349", "700": "#1E5C3B", "800": "#184A30", "900": "#123825", "950": "#0B2418"}, "indigo": {"50": "#F4EFF9", "100": "#E6DBF2", "200": "#CDB8E4", "300": "#B092D2", "400": "#9A70C2", "500": "#8A55B5", "600": "#73439A", "700": "#5C367B", "800": "#472A5F", "900": "#331F44", "950": "#20132C"}, "sky": {"50": "#E8F6F6", "100": "#C9EBEB", "200": "#97D6D7", "300": "#5FBDBF", "400": "#33A9AC", "500": "#1F9EA0", "600": "#188084", "700": "#15676B", "800": "#125255", "900": "#0E3F41", "950": "#082829"}}, "fontFamily": {"display": ["Do Hyeon", "IBM Plex Sans KR", "Apple SD Gothic Neo", "sans-serif"]}}</script>
+  <script>window.tailwind = window.tailwind || {}; tailwind.config = { theme: { extend: JSON.parse(document.getElementById('tf-theme').textContent) } };</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" />
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
+      --font-sans: 'IBM Plex Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif;
+      --font-display: 'Do Hyeon', 'IBM Plex Sans KR', 'Apple SD Gothic Neo', sans-serif;
+      --paper: #EEF4F8;
+      --ink: #1F3A5F;
+      --stamp: #D2473B;
+      --gold: #E8B23A;
     }
     body {
       font-family: var(--font-sans);
-      background-color: #f8fafc;
-      color: #0f172a;
+      background-color: var(--paper);
+      color: #172436;
       overflow-x: hidden;
+    }
+    /* Headings and stamped numbers use one display face; it has a single weight, so no faux bold */
+    h1, h2, h3, .font-display {
+      font-family: var(--font-display);
+      font-weight: 400 !important;
+      letter-spacing: 0.01em;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+    /* Visa page: faint security-print waves behind the trip summary */
+    .passport-page {
+      background-color: #fff;
+      background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22420%22%20height%3D%22220%22%20viewBox%3D%220%200%20420%20220%22%20fill%3D%22none%22%20stroke%3D%22%231F3A5F%22%20stroke-width%3D%221%22%3E%3Cpath%20opacity%3D%220.050%22%20d%3D%22M0%2030%20C%2070%206%2C%20140%2054%2C%20210%2030%20S%20350%206%2C%20420%2030%22/%3E%3Cpath%20opacity%3D%220.062%22%20d%3D%22M0%2046%20C%2070%2022%2C%20140%2070%2C%20210%2046%20S%20350%2022%2C%20420%2046%22/%3E%3Cpath%20opacity%3D%220.074%22%20d%3D%22M0%2062%20C%2070%2038%2C%20140%2086%2C%20210%2062%20S%20350%2038%2C%20420%2062%22/%3E%3Cpath%20opacity%3D%220.086%22%20d%3D%22M0%2078%20C%2070%2054%2C%20140%20102%2C%20210%2078%20S%20350%2054%2C%20420%2078%22/%3E%3Cpath%20opacity%3D%220.098%22%20d%3D%22M0%2094%20C%2070%2070%2C%20140%20118%2C%20210%2094%20S%20350%2070%2C%20420%2094%22/%3E%3Cpath%20opacity%3D%220.110%22%20d%3D%22M0%20110%20C%2070%2086%2C%20140%20134%2C%20210%20110%20S%20350%2086%2C%20420%20110%22/%3E%3Cpath%20opacity%3D%220.122%22%20d%3D%22M0%20126%20C%2070%20102%2C%20140%20150%2C%20210%20126%20S%20350%20102%2C%20420%20126%22/%3E%3Cpath%20opacity%3D%220.134%22%20d%3D%22M0%20142%20C%2070%20118%2C%20140%20166%2C%20210%20142%20S%20350%20118%2C%20420%20142%22/%3E%3Cpath%20opacity%3D%220.146%22%20d%3D%22M0%20158%20C%2070%20134%2C%20140%20182%2C%20210%20158%20S%20350%20134%2C%20420%20158%22/%3E%3Cpath%20opacity%3D%220.158%22%20d%3D%22M0%20174%20C%2070%20150%2C%20140%20198%2C%20210%20174%20S%20350%20150%2C%20420%20174%22/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right -60px top -40px;
+      background-size: 460px 240px;
+    }
+    /* Entry stamp with the destination and dates */
+    .visa-stamp {
+      position: relative;
+      width: 88px;
+      height: 88px;
+      border-radius: 9999px;
+      color: var(--stamp);
+      border: 2.5px solid currentColor;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      text-align: center;
+      transform: rotate(-11deg);
+      opacity: 0.9;
+      font-family: var(--font-display);
+      pointer-events: none;
+    }
+    .visa-stamp::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 9999px;
+      border: 1.5px dashed currentColor;
+    }
+    .visa-stamp .vs-small { font-size: 10px; line-height: 1; letter-spacing: 0.08em; }
+    .visa-stamp .vs-main { font-size: 15px; line-height: 1.05; max-width: 64px; word-break: keep-all; overflow-wrap: anywhere; }
+    @media (max-width: 639px) {
+      .visa-stamp { width: 74px; height: 74px; }
+      .visa-stamp .vs-main { font-size: 13px; max-width: 54px; }
+    }
+    /* Each stop is a ticket: time stub, perforation, notches */
+    .ticket { position: relative; --stub: 64px; }
+    @media (min-width: 640px) { .ticket { --stub: 72px; } }
+    .ticket::before, .ticket::after {
+      content: '';
+      position: absolute;
+      left: calc(var(--stub) - 8px);
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #fff;
+      border: 1px solid #D6E0EA;
+      z-index: 1;
+    }
+    .ticket::before { top: -8px; clip-path: inset(50% 0 0 0); }
+    .ticket::after { bottom: -8px; clip-path: inset(0 0 50% 0); }
+    .day-stamp {
+      font-family: var(--font-display);
+      border: 2px dashed currentColor;
+      border-radius: 8px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
     #route-map {
       height: 430px;
@@ -51,10 +140,11 @@
       font-variant-numeric: tabular-nums;
     }
     .stop-card.is-selected {
-      border-color: #3b82f6;
-      background-color: #eff6ff;
-      box-shadow: 0 0 0 2px #3b82f6;
+      border-color: #26497C;
+      background-color: #EEF3F9;
+      box-shadow: 0 0 0 2px #26497C;
     }
+    .stop-card.is-selected::before, .stop-card.is-selected::after { border-color: #26497C; }
     .break-keep {
       word-break: keep-all;
       overflow-wrap: anywhere;
@@ -96,18 +186,18 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+  <header class="sticky top-0 z-30 bg-blue-700 text-white border-b border-blue-900 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
       <!-- Brand + Trip Title Dropdown Toggle -->
       <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 md:flex-initial">
         <div class="flex items-center gap-2 shrink-0">
-          <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
-            <i data-lucide="compass" class="w-5 h-5"></i>
+          <div class="w-10 h-10 rounded-xl bg-[#EEF4F8] flex items-center justify-center ring-2 ring-amber-400/80" title="가방이">
+            <svg class="w-8 h-8" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="16.5" y="4.5" width="15" height="10" rx="4.5" fill="none" stroke="#1F3A5F" stroke-width="3"/><rect x="7" y="12" width="34" height="28" rx="8.5" fill="#D2473B" stroke="#1F3A5F" stroke-width="2.4"/><rect x="30.5" y="14.8" width="8" height="6.2" rx="1.6" fill="#E8B23A" transform="rotate(9 34.5 17.9)"/><circle cx="18" cy="25.5" r="2.7" fill="#1F3A5F"/><circle cx="30" cy="25.5" r="2.7" fill="#1F3A5F"/><circle cx="18.9" cy="24.6" r=".9" fill="#fff"/><circle cx="30.9" cy="24.6" r=".9" fill="#fff"/><circle cx="13.2" cy="30.6" r="2.3" fill="#F4A193"/><circle cx="34.8" cy="30.6" r="2.3" fill="#F4A193"/><path d="M20.6 30.8q3.4 3.1 6.8 0" stroke="#1F3A5F" stroke-width="2.3" fill="none" stroke-linecap="round"/><circle cx="15" cy="43.2" r="3" fill="#1F3A5F"/><circle cx="33" cy="43.2" r="3" fill="#1F3A5F"/></svg>
           </div>
-          <span class="font-bold text-slate-900 tracking-tight hidden lg:inline">TripFlow</span>
+          <span class="font-display text-2xl text-amber-300 hidden lg:inline">TripFlow</span>
         </div>
 
-        <div class="h-6 w-px bg-slate-200 hidden lg:block"></div>
+        <div class="h-6 w-px bg-white/20 hidden lg:block"></div>
 
         <!-- Trip Selector Dropdown Toggle -->
         <div class="relative min-w-0 flex-1 md:flex-initial" id="trip-dropdown-wrapper">
@@ -116,20 +206,20 @@
             type="button"
             aria-haspopup="listbox"
             aria-expanded="false"
-            class="w-full md:w-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 transition text-left md:max-w-[240px] lg:max-w-[300px] border border-slate-200/70"
+            class="w-full md:w-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 transition text-left md:max-w-[240px] lg:max-w-[300px] border border-white/15"
           >
             <div class="min-w-0 flex-1">
-              <div id="active-trip-title" class="text-sm font-semibold text-slate-900 truncate">제주도 2박 3일 힐링 여행</div>
-              <div id="active-trip-dates" class="text-[11px] text-slate-500 truncate">2026-12-11 ~ 2026-12-13</div>
+              <div id="active-trip-title" class="text-sm font-semibold text-white truncate">제주도 2박 3일 힐링 여행</div>
+              <div id="active-trip-dates" class="text-[11px] text-blue-100 truncate">2026-12-11 ~ 2026-12-13</div>
             </div>
-            <i data-lucide="chevron-down" id="trip-toggle-chevron" class="w-4 h-4 text-slate-500 shrink-0 transition-transform"></i>
+            <i data-lucide="chevron-down" id="trip-toggle-chevron" class="w-4 h-4 text-blue-100 shrink-0 transition-transform"></i>
           </button>
 
           <!-- Dropdown Menu -->
           <div
             id="trip-dropdown-menu"
             role="listbox"
-            class="hidden absolute left-0 mt-2 w-[min(20rem,calc(100vw-4.5rem))] bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
+            class="hidden absolute left-0 mt-2 w-[min(20rem,calc(100vw-4.5rem))] bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-200 py-2 z-50"
           >
             <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">내 여행 목록</div>
             <div id="trip-dropdown-list" class="max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
@@ -149,8 +239,8 @@
 
       <!-- Page Switcher (View vs Write/Edit) & Settings -->
       <div class="flex items-center gap-2 shrink-0">
-        <nav class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70" aria-label="페이지 전환">
-          <button id="nav-view-btn" data-nav-page="view" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition bg-white text-blue-600 shadow-sm">
+        <nav class="hidden md:flex items-center bg-white/10 p-1 rounded-xl border border-white/10" aria-label="페이지 전환">
+          <button id="nav-view-btn" data-nav-page="view" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition bg-white text-blue-700 shadow-sm">
             <i data-lucide="map" class="w-4 h-4"></i>
             <span>일정 보기</span>
           </button>
@@ -165,22 +255,33 @@
         </nav>
 
         <button
+          id="btn-share"
+          type="button"
+          aria-label="함께 쓰기 — 공유 설정 열기"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 md:py-1.5 rounded-xl border border-white/20 text-white hover:bg-white/10 text-xs font-semibold transition"
+        >
+          <i data-lucide="users-round" class="w-3.5 h-3.5"></i>
+          <span id="share-label" class="hidden sm:inline">함께 쓰기</span>
+          <span id="share-dot" class="w-2 h-2 rounded-full shrink-0 bg-slate-300"></span>
+        </button>
+
+        <button
           id="btn-open-api-modal"
           type="button"
           title="카카오 · Google Places API 키 설정"
           aria-label="API 설정"
-          class="inline-flex items-center gap-1 px-2.5 py-2 md:py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 text-xs font-semibold transition"
+          class="inline-flex items-center gap-1 px-2.5 py-2 md:py-1.5 rounded-xl border border-white/20 text-blue-100 hover:bg-white/10 hover:text-white text-xs font-semibold transition"
         >
           <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
           <span class="hidden lg:inline">API 설정</span>
-          <span id="header-api-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="header-api-dot" class="hidden w-2 h-2 rounded-full bg-emerald-400"></span>
         </button>
       </div>
     </div>
   </header>
 
   <!-- Phone bottom tab bar -->
-  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom" aria-label="페이지 전환">
+  <nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 safe-bottom shadow-[0_-4px_16px_rgba(23,36,54,0.06)]" aria-label="페이지 전환">
     <div class="grid grid-cols-3 h-14">
       <button type="button" data-nav-page="view" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition">
         <i data-lucide="map" class="w-5 h-5"></i><span>일정 보기</span>
@@ -200,9 +301,9 @@
     <!-- ==================== VIEW PAGE ==================== -->
     <section id="page-view" class="space-y-6">
       <!-- Trip Hero Summary Card -->
-      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div class="space-y-1 min-w-0">
+      <div class="passport-page rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="space-y-1.5 min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span id="view-trip-destination" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
                 <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
@@ -210,34 +311,35 @@
               </span>
               <span id="view-trip-date-range" class="text-xs font-medium text-slate-500">2026-12-11 ~ 2026-12-13</span>
             </div>
-            <h1 id="view-trip-title" class="text-xl sm:text-2xl font-bold text-slate-900">제주도 2박 3일 힐링 여행</h1>
-            <p id="view-trip-notes" class="text-sm text-slate-600"></p>
+            <h1 id="view-trip-title" class="text-[1.65rem] sm:text-3xl leading-tight text-slate-900 break-keep">제주도 2박 3일 힐링 여행</h1>
+            <p id="view-trip-notes" class="text-sm text-slate-600 break-keep"></p>
           </div>
+          <div id="view-trip-stamp" class="visa-stamp shrink-0 mt-1 mr-1" aria-hidden="true"></div>
+        </div>
 
           <!-- Summary Stats -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5 shrink-0">
-            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5">
+            <div class="bg-white/80 rounded-xl px-3.5 py-2.5 border border-slate-200">
               <div class="text-[11px] font-medium text-slate-500">여행 일수</div>
-              <div id="stat-days" class="text-lg font-bold text-slate-900">3일</div>
+              <div id="stat-days" class="font-display text-2xl text-slate-900">3일</div>
             </div>
-            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
+            <div class="bg-white/80 rounded-xl px-3.5 py-2.5 border border-slate-200">
               <div class="text-[11px] font-medium text-slate-500">방문 장소</div>
-              <div id="stat-stops" class="text-lg font-bold text-slate-900">8곳</div>
+              <div id="stat-stops" class="font-display text-2xl text-slate-900">8곳</div>
             </div>
-            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
+            <div class="bg-white/80 rounded-xl px-3.5 py-2.5 border border-slate-200">
               <div class="text-[11px] font-medium text-slate-500">이동 구간</div>
-              <div id="stat-transits" class="text-lg font-bold text-slate-900">5회</div>
+              <div id="stat-transits" class="font-display text-2xl text-slate-900">5회</div>
             </div>
-            <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200/60">
+            <div class="bg-white/80 rounded-xl px-3.5 py-2.5 border border-slate-200">
               <div class="text-[11px] font-medium text-slate-500">예상 경비</div>
-              <div id="stat-budget" class="text-lg font-bold text-blue-600 tabular-nums">₩0</div>
+              <div id="stat-budget" class="font-display text-2xl text-blue-600 tabular-nums">₩0</div>
             </div>
-            <button id="stat-spent-tile" type="button" data-nav-page="expense" class="col-span-2 sm:col-span-1 text-left bg-emerald-50/70 hover:bg-emerald-50 rounded-xl px-3.5 py-2.5 border border-emerald-200/70 transition">
+            <button id="stat-spent-tile" type="button" data-nav-page="expense" class="col-span-2 sm:col-span-1 text-left bg-emerald-50/80 hover:bg-emerald-50 rounded-xl px-3.5 py-2.5 border border-emerald-200/80 transition">
               <div class="flex items-center justify-between text-[11px] font-medium text-emerald-700"><span>실제 사용</span><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></div>
-              <div id="stat-spent" class="text-lg font-bold text-emerald-700 tabular-nums">₩0</div>
+              <div id="stat-spent" class="font-display text-2xl text-emerald-700 tabular-nums">₩0</div>
             </button>
           </div>
-        </div>
       </div>
 
       <!-- Day Filter & Map Action Bar -->
@@ -604,17 +706,17 @@
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5">
           <div class="col-span-2 lg:col-span-1 rounded-xl px-3.5 py-3 bg-emerald-50/70 border border-emerald-200/70">
             <div class="text-[11px] font-medium text-emerald-700">총 사용 금액</div>
-            <div id="exp-total" class="text-2xl font-bold text-emerald-700 tabular-nums">₩0</div>
+            <div id="exp-total" class="font-display text-3xl text-emerald-700 tabular-nums">₩0</div>
             <div id="exp-count" class="text-[11px] text-emerald-700/80"></div>
           </div>
           <div class="rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
             <div class="text-[11px] font-medium text-slate-500">예상 경비</div>
-            <div id="exp-budget" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
-            <div id="exp-diff" class="text-[11px] font-semibold"></div>
+            <div id="exp-budget" class="font-display text-2xl text-slate-900 tabular-nums">₩0</div>
+            <div id="exp-diff" class="text-[11px] font-semibold break-keep"></div>
           </div>
           <div class="rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
             <div class="text-[11px] font-medium text-slate-500">하루 평균</div>
-            <div id="exp-per-day" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
+            <div id="exp-per-day" class="font-display text-2xl text-slate-900 tabular-nums">₩0</div>
             <div id="exp-days" class="text-[11px] text-slate-500"></div>
           </div>
           <div class="col-span-2 lg:col-span-1 rounded-xl px-3.5 py-3 bg-slate-50 border border-slate-200/60">
@@ -626,16 +728,14 @@
                 <button id="btn-people-plus" type="button" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-bold" aria-label="인원 늘리기">+</button>
               </div>
             </div>
-            <div id="exp-per-person" class="text-lg font-bold text-slate-900 tabular-nums">₩0</div>
+            <div id="exp-per-person" class="font-display text-2xl text-slate-900 tabular-nums">₩0</div>
           </div>
         </div>
       </div>
 
-      <div id="expense-empty" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
-        <div class="w-10 h-10 mx-auto rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
-          <i data-lucide="receipt" class="w-5 h-5"></i>
-        </div>
-        <p class="text-sm font-semibold text-slate-700">아직 기록된 사용 금액이 없어요.</p>
+      <div id="expense-empty" class="hidden bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center space-y-2">
+        <div id="expense-empty-mascot" class="w-16 h-16 mx-auto"></div>
+        <p class="font-display text-xl text-slate-800">가방이 지갑은 아직 그대로예요</p>
         <p class="text-xs text-slate-500 break-keep">'일정 보기'에서 각 일정의 <strong>사용 금액</strong>을 눌러 금액을 적거나 영수증 사진을 올려 보세요.<br />항공권·렌터카처럼 일정과 상관없는 지출은 위의 '일정 외 지출 추가'로 넣을 수 있어요.</p>
       </div>
 
@@ -672,7 +772,7 @@
       <p class="text-[11px] text-slate-400 leading-relaxed break-keep">
         외화는 기록할 때의 환율로 원화로 바꿔 합계를 냅니다(카드 청구 금액과 조금 다를 수 있어요).
         환율: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" class="underline">Rates By Exchange Rate API</a> ·
-        사용 금액은 이 브라우저에 저장되며 '백업 내보내기'에 함께 담깁니다(영수증 사진은 이 기기에만 남아요).
+        '함께 쓰기'를 켜면 사용 금액과 영수증 사진이 링크를 가진 사람 모두에게 보여요. 끄면 이 기기에만 저장돼요.
       </p>
     </section>
 
@@ -764,11 +864,21 @@
             <button id="btn-expense-cancel-edit" type="button" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800">수정 취소</button>
           </div>
 
-          <label id="receipt-pick" class="flex items-center justify-center gap-2 w-full py-3 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 hover:bg-emerald-50 text-emerald-800 text-sm font-bold cursor-pointer transition">
-            <i data-lucide="camera" class="w-5 h-5"></i>
-            <span>영수증 사진으로 자동 입력</span>
-            <input id="input-receipt-file" type="file" accept="image/*" class="hidden" />
-          </label>
+          <div id="receipt-pick" class="space-y-1.5">
+            <div class="grid grid-cols-2 gap-2">
+              <label id="receipt-camera-pick" class="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/60 hover:bg-rose-50 text-rose-800 text-sm font-bold cursor-pointer transition focus-within:ring-2 focus-within:ring-rose-400">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+                <span>영수증 찍기</span>
+                <input id="input-receipt-camera" type="file" accept="image/*" capture="environment" class="sr-only" />
+              </label>
+              <label id="receipt-album-pick" class="flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer transition focus-within:ring-2 focus-within:ring-slate-400">
+                <i data-lucide="images" class="w-5 h-5"></i>
+                <span>앨범에서 고르기</span>
+                <input id="input-receipt-file" type="file" accept="image/*" class="sr-only" />
+              </label>
+            </div>
+            <p class="text-[11px] text-slate-500 text-center break-keep">영수증을 찍거나 고르면 금액·통화·가게 이름을 자동으로 채워요.</p>
+          </div>
           <div id="receipt-box" class="hidden flex items-start gap-3 rounded-xl bg-slate-50 border border-slate-200 p-2.5">
             <img id="receipt-thumb" alt="영수증 미리보기" class="w-16 h-20 object-cover rounded-lg border border-slate-200 bg-white shrink-0" />
             <div class="min-w-0 flex-1 space-y-1.5">
@@ -899,6 +1009,55 @@
   </div>
 
   <!-- Confirmation Modal (Replaces confirm()) -->
+  <!-- Share (함께 쓰기) Sheet -->
+  <div id="modal-share" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-5">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="users-round" class="w-5 h-5 text-blue-600"></i>
+          <h3 class="text-base font-bold text-slate-900">함께 쓰기</h3>
+        </div>
+        <button id="btn-close-share" type="button" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition" aria-label="닫기">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 sm:p-5 space-y-4 safe-bottom">
+        <div id="share-off" class="space-y-4">
+          <div id="share-mascot" class="w-14 h-14"></div>
+          <p class="text-sm text-slate-700 leading-relaxed break-keep">공유 링크를 받은 사람은 이 기기의 여행 일정과 경비를 함께 보고 고칠 수 있어요. 누가 고치든 20초 안에 모두의 화면에 나타나요.</p>
+          <ul class="text-xs text-slate-600 space-y-1.5 break-keep">
+            <li class="flex gap-2"><i data-lucide="receipt" class="w-4 h-4 text-slate-400 shrink-0"></i><span>사용 금액과 영수증 사진도 함께 보여요.</span></li>
+            <li class="flex gap-2"><i data-lucide="hard-drive" class="w-4 h-4 text-slate-400 shrink-0"></i><span>내용은 TripFlow 공용 서버 주인의 구글 드라이브에 저장돼요.</span></li>
+            <li class="flex gap-2"><i data-lucide="wifi-off" class="w-4 h-4 text-slate-400 shrink-0"></i><span>인터넷이 끊겨도 이 기기에서 계속 고칠 수 있고, 연결되면 자동으로 맞춰요.</span></li>
+          </ul>
+          <button id="btn-share-start" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">
+            <i data-lucide="link" class="w-4 h-4"></i><span>공유 링크 만들기</span>
+          </button>
+        </div>
+        <div id="share-on" class="hidden space-y-4">
+          <div class="flex items-start gap-2 text-sm text-slate-700">
+            <span id="share-status-dot" class="w-2 h-2 rounded-full shrink-0 mt-1.5 bg-emerald-500"></span>
+            <span id="share-status-line" class="break-keep">모두와 맞춰져 있어요</span>
+          </div>
+          <div>
+            <label for="share-link" class="block text-xs font-semibold text-slate-600 mb-1">공유 링크</label>
+            <div class="flex gap-2">
+              <input id="share-link" type="text" readonly class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 font-mono" />
+              <button id="btn-share-copy" type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>복사</span>
+              </button>
+            </div>
+          </div>
+          <button id="btn-share-send" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition">
+            <i data-lucide="send" class="w-4 h-4"></i><span>링크 보내기</span>
+          </button>
+          <p class="text-[11px] leading-relaxed text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 break-keep">링크를 가진 사람은 누구나 보고 고칠 수 있어요. 함께 여행하는 사람에게만 보내 주세요.</p>
+          <button id="btn-share-leave" type="button" class="w-full px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition">이 기기에서 함께 쓰기 끄기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
       <h3 id="confirm-title" class="text-base font-bold text-slate-900">삭제 확인</h3>
@@ -1309,7 +1468,8 @@
       const STORAGE_KEY = 'tripflow_trips_v1';
       const API_KEYS_STORAGE = 'tripflow_places_api_keys_v1';
 
-      const DAY_COLORS = ['#2563EB', '#059669', '#D97706', '#E11D48', '#7C3AED', '#0891B2'];
+      // Ink colors of passport stamps (checked for color-blind separation)
+      const DAY_COLORS = ['#3A64A0', '#D2473B', '#1F9EA0', '#B8860B', '#8A55B5', '#2E8B57'];
 
       const TRANSPORT_ICONS = {
         '출발지': 'flag',
@@ -1323,12 +1483,12 @@
       };
 
       const CATEGORY_STYLES = {
-        '관광': 'bg-blue-50 text-blue-700 border-blue-100',
-        '맛집': 'bg-orange-50 text-orange-700 border-orange-100',
-        '카페': 'bg-amber-50 text-amber-700 border-amber-100',
-        '숙소': 'bg-indigo-50 text-indigo-700 border-indigo-100',
-        '쇼핑': 'bg-pink-50 text-pink-700 border-pink-100',
-        '공항·역': 'bg-slate-100 text-slate-700 border-slate-200',
+        '관광': 'bg-sky-50 text-sky-800 border-sky-200',
+        '맛집': 'bg-rose-50 text-rose-700 border-rose-200',
+        '카페': 'bg-amber-50 text-amber-800 border-amber-200',
+        '숙소': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        '쇼핑': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        '공항·역': 'bg-blue-50 text-blue-700 border-blue-200',
         '기타': 'bg-slate-100 text-slate-600 border-slate-200'
       };
 
@@ -2106,12 +2266,18 @@
         return JSON.parse(JSON.stringify(DEFAULT_TRIPS));
       }
 
-      function saveTrips() {
+      function saveTripsLocal() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.trips));
         } catch (e) {
           // Ignore storage errors
         }
+      }
+
+      // Every change is kept on this device first, then sent to the people sharing this trip.
+      function saveTrips() {
+        saveTripsLocal();
+        scheduleSync();
       }
 
       // Keys used to live in this browser; both Kakao and Google now go through the shared server.
@@ -2179,6 +2345,12 @@
       function formatKRW(num) {
         const safe = Number(num) || 0;
         return '₩' + safe.toLocaleString('ko-KR');
+      }
+
+      // 가방이: the suitcase that travels with you (empty states, share sheet)
+      const MASCOT_SVG = '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><rect x="16.5" y="4.5" width="15" height="10" rx="4.5" fill="none" stroke="#1F3A5F" stroke-width="3"/><rect x="7" y="12" width="34" height="28" rx="8.5" fill="#D2473B" stroke="#1F3A5F" stroke-width="2.4"/><rect x="30.5" y="14.8" width="8" height="6.2" rx="1.6" fill="#E8B23A" transform="rotate(9 34.5 17.9)"/><circle cx="18" cy="25.5" r="2.7" fill="#1F3A5F"/><circle cx="30" cy="25.5" r="2.7" fill="#1F3A5F"/><circle cx="18.9" cy="24.6" r=".9" fill="#fff"/><circle cx="30.9" cy="24.6" r=".9" fill="#fff"/><circle cx="13.2" cy="30.6" r="2.3" fill="#F4A193"/><circle cx="34.8" cy="30.6" r="2.3" fill="#F4A193"/><path d="M20.6 30.8q3.4 3.1 6.8 0" stroke="#1F3A5F" stroke-width="2.3" fill="none" stroke-linecap="round"/><circle cx="15" cy="43.2" r="3" fill="#1F3A5F"/><circle cx="33" cy="43.2" r="3" fill="#1F3A5F"/></svg>';
+      function mascotSvg(cls) {
+        return MASCOT_SVG.replace('<svg ', `<svg class="${cls || ''}" `);
       }
 
       function escapeHtml(str) {
@@ -2271,9 +2443,9 @@
         document.querySelectorAll('nav [data-nav-page]').forEach(btn => {
           const on = btn.getAttribute('data-nav-page') === state.activePage;
           if (btn.closest('#bottom-nav')) {
-            btn.className = `flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${on ? 'text-blue-600' : 'text-slate-500'}`;
+            btn.className = `flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition ${on ? 'text-blue-700 bg-blue-50/60 shadow-[inset_0_3px_0_#D2473B]' : 'text-slate-500'}`;
           } else {
-            btn.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${on ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+            btn.className = `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition ${on ? 'bg-white text-blue-700 shadow-sm' : 'text-blue-100 hover:text-white'}`;
           }
           if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
         });
@@ -2287,6 +2459,12 @@
         document.getElementById('view-trip-date-range').textContent =
           (trip.startDate && trip.endDate) ? `${trip.startDate} ~ ${trip.endDate}` : '';
         document.getElementById('view-trip-notes').textContent = trip.notes || '';
+        const md = d => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}` : '');
+        const stampPlace = (String(trip.destination || trip.title || '여행').trim().split(/[\s,·/]+/)[0]
+          .replace(/(특별자치도|특별자치시|특별시|광역시)$/, '') || '여행').slice(0, 6);
+        document.getElementById('view-trip-stamp').innerHTML =
+          `<span class="vs-small">여행 허가</span><span class="vs-main">${escapeHtml(stampPlace)}</span>` +
+          `<span class="vs-small">${md(trip.startDate)}${trip.endDate ? '–' + md(trip.endDate) : ''}</span>`;
 
         updateViewStats(trip);
 
@@ -2294,11 +2472,9 @@
         const filterEl = document.getElementById('view-day-filters');
         const allActive = state.viewSelectedDay === 'all';
         let filterHtml = `
-          <button type="button" data-filter-day="all"
-            class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition shrink-0 border ${
-              allActive
-                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+          <button type="button" data-filter-day="all" aria-pressed="${allActive}"
+            class="day-stamp px-3 py-2 text-sm transition shrink-0 ${
+              allActive ? 'bg-blue-700 text-white border-solid !border-blue-700' : 'bg-white/70 text-blue-700 hover:bg-white'
             }">
             전체 일정
           </button>
@@ -2306,15 +2482,11 @@
         trip.days.forEach(d => {
           const color = getDayColor(d.dayNumber);
           const isSel = state.viewSelectedDay === d.dayNumber;
+          const tilt = d.dayNumber % 2 ? -2 : 1.5;
           filterHtml += `
-            <button type="button" data-filter-day="${d.dayNumber}"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition shrink-0 border ${
-                isSel
-                  ? 'text-white shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }"
-              style="${isSel ? `background-color:${color};border-color:${color};` : ''}">
-              <span class="w-2 h-2 rounded-full" style="background-color:${isSel ? '#ffffff' : color};"></span>
+            <button type="button" data-filter-day="${d.dayNumber}" aria-pressed="${isSel}"
+              class="day-stamp gap-1.5 px-3 py-2 text-sm transition shrink-0 ${isSel ? 'text-white border-solid' : 'bg-white/70 hover:bg-white'}"
+              style="color:${isSel ? '#ffffff' : color};border-color:${color};${isSel ? `background-color:${color};` : ''}transform:rotate(${tilt}deg);">
               <span>Day ${d.dayNumber}</span>
             </button>
           `;
@@ -2399,12 +2571,10 @@
         const container = document.getElementById('view-timeline-container');
         if (!visibleDays.length || visibleDays.every(d => d.stops.length === 0)) {
           container.innerHTML = `
-            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
-              <div class="w-10 h-10 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                <i data-lucide="map-pin-off" class="w-5 h-5"></i>
-              </div>
-              <p class="text-sm font-semibold text-slate-700">등록된 여행 장소가 없습니다.</p>
-              <p class="text-xs text-slate-500">상단 '작성 · 편집' 탭에서 장소와 이동 방법을 추가해 보세요.</p>
+            <div class="bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center space-y-2">
+              ${mascotSvg('w-16 h-16 mx-auto')}
+              <p class="font-display text-xl text-slate-800">가방이 아직 비어 있어요</p>
+              <p class="text-xs text-slate-500 break-keep">'작성 · 편집'에서 갈 곳과 이동 방법을 담아 보세요.</p>
             </div>
           `;
           return;
@@ -2420,7 +2590,7 @@
             : (dayCoords.length === 1 ? `https://www.google.com/maps/search/?api=1&query=${dayCoords[0]}` : 'https://www.google.com/maps');
 
           const stopsHtml = day.stops.length === 0
-            ? `<div class="text-xs text-slate-400 py-4 text-center">이 날짜에는 아직 장소가 없습니다.</div>`
+            ? `<div class="text-xs text-slate-400 py-4 text-center">이날은 아직 갈 곳이 없어요.</div>`
             : day.stops.map((stop, idx) => {
                 const catClass = CATEGORY_STYLES[stop.category] || CATEGORY_STYLES['기타'];
                 const tIcon = TRANSPORT_ICONS[stop.transportMode] || 'arrow-down';
@@ -2461,16 +2631,15 @@
                 return `
                   ${transitHtml}
                   <div data-focus-stop="${escapeHtml(stop.id)}" role="button" tabindex="0" aria-pressed="false"
-                    class="stop-card group cursor-pointer rounded-xl border border-slate-200/80 hover:border-blue-300 hover:shadow-sm bg-white p-3 sm:p-3.5 transition">
-                    <div class="flex items-start gap-2.5 sm:gap-3">
-                      <div class="w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 shadow-xs"
-                        style="background-color:${color};">
-                        ${idx + 1}
+                    class="stop-card ticket group cursor-pointer rounded-xl border border-slate-200 hover:border-blue-300 hover:shadow-sm bg-white transition">
+                    <div class="flex items-stretch">
+                      <div class="w-16 sm:w-[4.5rem] shrink-0 flex flex-col items-center justify-center gap-1.5 py-3 border-r-2 border-dashed border-slate-200">
+                        <span class="font-display text-base leading-none text-slate-800 tabular-nums">${escapeHtml(stop.time || '--:--')}</span>
+                        <span class="w-6 h-6 rounded-full text-white text-[11px] font-bold flex items-center justify-center" style="background-color:${color};">${idx + 1}</span>
                       </div>
-                      <div class="min-w-0 flex-1 space-y-1">
+                      <div class="min-w-0 flex-1 space-y-1 p-3 sm:p-3.5">
                         <div class="flex items-start justify-between gap-2">
-                          <div class="flex items-baseline gap-2 min-w-0">
-                            <span class="text-xs font-bold text-slate-500 shrink-0">${escapeHtml(stop.time || '--:--')}</span>
+                          <div class="min-w-0">
                             <h4 class="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition break-keep">${escapeHtml(stop.name)}</h4>
                           </div>
                           <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${catClass}">
@@ -2512,8 +2681,8 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div class="px-3 sm:px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5" style="background-color:${color}0D;">
                 <div class="flex items-center gap-2 min-w-0 flex-1 basis-full sm:basis-auto">
-                  <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold text-white shrink-0" style="background-color:${color};">Day ${day.dayNumber}</span>
-                  <span class="text-sm font-bold text-slate-900 break-keep">${escapeHtml(day.label || `${day.dayNumber}일차`)}</span>
+                  <span class="day-stamp px-2 py-1 text-sm shrink-0 bg-white" style="color:${color};transform:rotate(-2deg);">Day ${day.dayNumber}</span>
+                  <span class="font-display text-lg leading-tight text-slate-900 break-keep">${escapeHtml(day.label || `${day.dayNumber}일차`)}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 ml-auto">
                   <span class="text-xs font-semibold text-slate-500 tabular-nums">예상 ${formatKRW(dayBudget)}${daySpent > 0 ? ` · <span class="text-emerald-700">사용 ${formatKRW(daySpent)}</span>` : ''}</span>
@@ -2777,11 +2946,9 @@
           const isSel = d.dayNumber === state.editSelectedDay;
           const color = getDayColor(d.dayNumber);
           return `
-            <button type="button" data-edit-day="${d.dayNumber}"
-              class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
-                isSel ? 'text-white shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }"
-              style="${isSel ? `background-color:${color};border-color:${color};` : ''}">
+            <button type="button" data-edit-day="${d.dayNumber}" aria-pressed="${isSel}"
+              class="day-stamp px-3 py-2 text-sm transition ${isSel ? 'text-white border-solid' : 'bg-white hover:bg-slate-50'}"
+              style="color:${isSel ? '#ffffff' : color};border-color:${color};${isSel ? `background-color:${color};` : ''}">
               Day ${d.dayNumber}
             </button>
           `;
@@ -4047,8 +4214,8 @@
       const EXPENSE_CATEGORIES = ['식비', '카페·간식', '교통', '숙박', '관광·입장료', '쇼핑', '기타'];
       // Fixed categorical order (identity only — every bar also carries its name and amount as text).
       const EXPENSE_COLORS = {
-        '식비': '#257de0', '카페·간식': '#f47230', '교통': '#00b894', '숙박': '#f2a600',
-        '관광·입장료': '#ee7fac', '쇼핑': '#008a17', '기타': '#6a4ce2'
+        '식비': '#D2473B', '카페·간식': '#B8860B', '교통': '#3A64A0', '숙박': '#8A55B5',
+        '관광·입장료': '#1F9EA0', '쇼핑': '#2E8B57', '기타': '#B5651D'
       };
       const STOP_TO_EXPENSE_CATEGORY = { '맛집': '식비', '카페': '카페·간식', '숙소': '숙박', '쇼핑': '쇼핑', '관광': '관광·입장료', '공항·역': '교통', '기타': '기타' };
       const CURRENCY_LIST = [
@@ -4231,7 +4398,7 @@
       }
       async function receiptUrl(id) {
         if (receiptUrlCache[id]) return receiptUrlCache[id];
-        const b = await receiptGet(id);
+        const b = (await receiptGet(id)) || (await fetchSharedReceipt(id));
         if (!b) return null;
         receiptUrlCache[id] = URL.createObjectURL(b);
         return receiptUrlCache[id];
@@ -4439,6 +4606,7 @@
         document.getElementById('input-expense-category').value = cat;
         if (target && !target.stop) document.getElementById('input-expense-day').value = '';
         document.getElementById('input-receipt-file').value = '';
+        document.getElementById('input-receipt-camera').value = '';
         setReceiptBox(null);
         updateKrwPreview();
       }
@@ -4759,10 +4927,10 @@
         document.getElementById('exp-budget').textContent = formatKRW(budget);
         const diffEl = document.getElementById('exp-diff');
         const diff = total - budget;
-        if (!budget || !entries.length) { diffEl.textContent = budget ? '아직 사용 기록이 없어요' : '예상 경비 없음'; diffEl.className = 'text-[11px] font-semibold text-slate-400'; }
-        else if (diff > 0) { diffEl.textContent = `예상보다 ${formatKRW(diff)} 더 썼어요`; diffEl.className = 'text-[11px] font-semibold text-rose-600'; }
-        else if (diff < 0) { diffEl.textContent = `예상보다 ${formatKRW(-diff)} 덜 썼어요`; diffEl.className = 'text-[11px] font-semibold text-emerald-700'; }
-        else { diffEl.textContent = '예상과 똑같아요'; diffEl.className = 'text-[11px] font-semibold text-slate-500'; }
+        if (!budget || !entries.length) { diffEl.textContent = budget ? '아직 사용 기록이 없어요' : '예상 경비 없음'; diffEl.className = 'text-[11px] font-semibold break-keep text-slate-400'; }
+        else if (diff > 0) { diffEl.textContent = `예상보다 ${formatKRW(diff)} 더 썼어요`; diffEl.className = 'text-[11px] font-semibold break-keep text-rose-600'; }
+        else if (diff < 0) { diffEl.textContent = `예상보다 ${formatKRW(-diff)} 덜 썼어요`; diffEl.className = 'text-[11px] font-semibold break-keep text-emerald-700'; }
+        else { diffEl.textContent = '예상과 똑같아요'; diffEl.className = 'text-[11px] font-semibold break-keep text-slate-500'; }
         const nDays = Math.max(1, trip.days.length);
         document.getElementById('exp-per-day').textContent = formatKRW(Math.round(total / nDays));
         document.getElementById('exp-days').textContent = `${nDays}일 기준`;
@@ -4924,6 +5092,555 @@
         receiptPairs.forEach(([a, b]) => receiptCopy(a, b));
         showToast(`"${copy.title}"을(를) 만들었어요. 지금 이 사본을 편집하고 있어요.`);
       }
+
+      // ==================== SHARED SYNC (함께 쓰기) ====================
+      // Everyone who opens the share link (…/#s=<key>) works on the same trips. Changes travel in small
+      // pieces (a trip, a day, a stop, a spending entry, a checklist item): this device sends the pieces it
+      // changed since the last sync and gets back the pieces others changed. Last write wins per piece.
+      // Receipt photos travel separately and only when a device needs one it doesn't have.
+      const SYNC_STORAGE = 'tripflow_sync_v1';
+      const SYNC_POLL_MS = 20000;
+      const SYNC_PUSH_DELAY = 1200;
+      const SYNC_MAX_OPS_PER_PUSH = 2000;
+      const SYNC_KEY_RE = /^[A-Za-z0-9_-]{22,64}$/;
+      const sync = {
+        key: '', rev: 0, base: {}, files: new Set(), joined: false, needsCreate: false,
+        inFlight: false, again: false, timer: null, pollTimer: null,
+        status: 'off', lastOk: 0, error: '', receiptBusy: false, receiptMiss: {}, renderPending: false
+      };
+
+      function stableJson(v) {
+        if (v === null || v === undefined || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+        if (Array.isArray(v)) return '[' + v.map(stableJson).join(',') + ']';
+        return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
+      }
+      const encPiece = id => encodeURIComponent(String(id));
+
+      // Days had no ids before sharing existed. Old days get a predictable id (same on every device),
+      // new ones a random id, so renumbering days never makes two days look like one.
+      function ensurePieceIds(trip) {
+        const used = new Set();
+        (trip.days || []).forEach(d => { if (d.id) used.add(d.id); });
+        (trip.days || []).forEach(d => {
+          if (!d.id) {
+            let id = `${trip.id}-d${d.dayNumber}`;
+            if (used.has(id)) id = newId('day');
+            d.id = id;
+            used.add(id);
+          }
+          (d.stops || []).forEach(s => {
+            if (!s.id) s.id = newId('stop');
+            (s.expenses || []).forEach(x => { if (!x.id) x.id = newId('exp'); });
+          });
+        });
+        (trip.checklist || []).forEach(c => { if (!c.id) c.id = newId('chk'); });
+        (trip.extraExpenses || []).forEach(x => { if (!x.id) x.id = newId('exp'); });
+      }
+
+      function flattenTrips(trips) {
+        const out = {};
+        (trips || []).forEach((t, ti) => {
+          ensurePieceIds(t);
+          const tk = encPiece(t.id);
+          const meta = {};
+          Object.keys(t).forEach(k => { if (k !== 'days' && k !== 'checklist' && k !== 'extraExpenses') meta[k] = t[k]; });
+          meta.order = ti;
+          out['trip:' + tk] = stableJson(meta);
+          (t.days || []).forEach(d => {
+            const dm = {};
+            Object.keys(d).forEach(k => { if (k !== 'stops') dm[k] = d[k]; });
+            dm.tripId = t.id;
+            out[`day:${tk}:${encPiece(d.id)}`] = stableJson(dm);
+            (d.stops || []).forEach((s, si) => {
+              const sm = {};
+              Object.keys(s).forEach(k => { if (k !== 'expenses') sm[k] = s[k]; });
+              Object.assign(sm, { tripId: t.id, dayId: d.id, order: si });
+              out[`stop:${tk}:${encPiece(s.id)}`] = stableJson(sm);
+              (s.expenses || []).forEach(x => {
+                out[`exp:${tk}:${encPiece(x.id)}`] = stableJson(Object.assign({}, x, { tripId: t.id, stopId: s.id }));
+              });
+            });
+          });
+          (t.extraExpenses || []).forEach(x => {
+            out[`exp:${tk}:${encPiece(x.id)}`] = stableJson(Object.assign({}, x, { tripId: t.id, stopId: null }));
+          });
+          (t.checklist || []).forEach((c, ci) => {
+            out[`chk:${tk}:${encPiece(c.id)}`] = stableJson(Object.assign({}, c, { tripId: t.id, order: ci }));
+          });
+        });
+        return out;
+      }
+
+      function rebuildTrips(map) {
+        const trips = [], days = {}, stops = {}, exps = [], chks = {};
+        Object.keys(map).forEach(k => {
+          let v;
+          try { v = JSON.parse(map[k]); } catch (e) { return; }
+          if (!v || typeof v !== 'object') return;
+          const type = k.slice(0, k.indexOf(':'));
+          if (type === 'trip') trips.push(v);
+          else if (type === 'day') (days[v.tripId] = days[v.tripId] || []).push(v);
+          else if (type === 'stop') (stops[v.tripId + '\n' + v.dayId] = stops[v.tripId + '\n' + v.dayId] || []).push(v);
+          else if (type === 'exp') exps.push(v);
+          else if (type === 'chk') (chks[v.tripId] = chks[v.tripId] || []).push(v);
+        });
+        const byId = (a, b) => String(a.id).localeCompare(String(b.id));
+        const byOrder = (a, b) => ((Number(a.order) || 0) - (Number(b.order) || 0)) || byId(a, b);
+        const tripIndex = {}, stopIndex = {};
+        const out = trips.sort(byOrder).map(meta => {
+          const t = Object.assign({}, meta);
+          delete t.order;
+          tripIndex[t.id] = t;
+          t.days = (days[t.id] || [])
+            .sort((a, b) => ((Number(a.dayNumber) || 0) - (Number(b.dayNumber) || 0)) || byId(a, b))
+            .map(dm => {
+              const d = Object.assign({}, dm);
+              delete d.tripId;
+              d.stops = (stops[t.id + '\n' + d.id] || []).sort(byOrder).map(sm => {
+                const s = Object.assign({}, sm);
+                delete s.tripId; delete s.dayId; delete s.order;
+                stopIndex[t.id + '\n' + s.id] = s;
+                return s;
+              });
+              return d;
+            });
+          // Two devices deleting or adding days at once can leave gaps: close them.
+          t.days.forEach((d, i) => { d.dayNumber = i + 1; });
+          if (!t.days.length) t.days.push({ id: newId('day'), dayNumber: 1, label: '1일차 일정', stops: [] });
+          t.checklist = (chks[t.id] || []).sort(byOrder).map(cm => {
+            const c = Object.assign({}, cm);
+            delete c.tripId; delete c.order;
+            return c;
+          });
+          return t;
+        });
+        const at = x => (x.at === undefined || x.at === null ? '' : x.at);
+        exps.sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : byId(a, b))).forEach(xm => {
+          const t = tripIndex[xm.tripId];
+          if (!t) return;
+          const x = Object.assign({}, xm);
+          const stopId = x.stopId;
+          delete x.tripId; delete x.stopId;
+          const s = stopId !== null && stopId !== undefined ? stopIndex[t.id + '\n' + stopId] : null;
+          // A spending entry whose stop was deleted elsewhere is kept as a trip-level entry, never dropped.
+          if (s) (s.expenses = s.expenses || []).push(x);
+          else (t.extraExpenses = t.extraExpenses || []).push(x);
+        });
+        return out;
+      }
+
+      function diffPieces(from, to) {
+        const ops = [];
+        Object.keys(to).forEach(k => { if (from[k] !== to[k]) ops.push({ k, v: JSON.parse(to[k]) }); });
+        Object.keys(from).forEach(k => { if (!(k in to)) ops.push({ k, del: 1 }); });
+        return ops;
+      }
+
+      function saveSyncState() {
+        try {
+          if (!sync.key) { localStorage.removeItem(SYNC_STORAGE); return; }
+          localStorage.setItem(SYNC_STORAGE, JSON.stringify({
+            key: sync.key, rev: sync.rev, base: sync.base, files: Array.from(sync.files),
+            joined: sync.joined, needsCreate: sync.needsCreate
+          }));
+        } catch (e) { /* storage full or blocked: the next sync starts from the server again */ }
+      }
+
+      function syncPost(body, ms) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms || 30000);
+        return fetch(SHARED_PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body),
+          signal: ctrl.signal
+        }).then(r => r.json()).finally(() => clearTimeout(timer));
+      }
+
+      function isTyping() {
+        const a = document.activeElement;
+        if (!a) return false;
+        if (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
+        return a.tagName === 'INPUT' && !/^(checkbox|radio|file|button|submit|range)$/.test(a.type || '');
+      }
+
+      // Put the shared version on screen. While someone is typing, the screen waits until they leave the field.
+      function applyRemote(merged) {
+        const rebuilt = rebuildTrips(merged);
+        if (!rebuilt.length) return false;
+        state.trips = rebuilt;
+        if (!state.trips.some(t => t.id === state.activeTripId)) state.activeTripId = state.trips[0].id;
+        saveTripsLocal();
+        if (isTyping()) sync.renderPending = true;
+        else renderAll();
+        return true;
+      }
+
+      function scheduleSync(ms) {
+        if (!sync.key) return;
+        clearTimeout(sync.timer);
+        sync.timer = setTimeout(() => syncNow(), ms === undefined ? SYNC_PUSH_DELAY : ms);
+      }
+
+      async function syncNow() {
+        if (!sync.key || !SHARED_PROXY_URL) return;
+        if (!sync.joined) return joinSpace(sync.key);
+        if (sync.inFlight) { sync.again = true; return; }
+        sync.inFlight = true;
+        sync.again = false;
+        clearTimeout(sync.timer);
+        let ok = false;
+        const before = flattenTrips(state.trips);
+        const allOps = diffPieces(sync.base, before);
+        const ops = allOps.slice(0, SYNC_MAX_OPS_PER_PUSH);
+        if (ops.length) setSyncStatus('saving');
+        try {
+          const res = await syncPost({ action: 'sync', space: sync.key, since: sync.rev, ops, create: sync.needsCreate || undefined });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'sync_failed');
+          ok = true;
+          sync.lastOk = Date.now();
+          sync.error = '';
+          sync.needsCreate = false;
+          if (res.same) { setSyncStatus('ok'); saveSyncState(); return; }
+
+          const newBase = res.reset ? {} : Object.assign({}, sync.base);
+          if (!res.reset) ops.forEach(op => { if (op.del) delete newBase[op.k]; else newBase[op.k] = stableJson(op.v); });
+          (res.changes || []).forEach(c => { if (c.del) delete newBase[c.k]; else newBase[c.k] = stableJson(c.v); });
+          if (Array.isArray(res.files)) sync.files = new Set(res.files);
+
+          // Edits made on this device that the server has not taken yet stay on top of the shared version.
+          const now = flattenTrips(state.trips);
+          const sent = {};
+          ops.forEach(o => { sent[o.k] = o.del ? null : stableJson(o.v); });
+          const merged = Object.assign({}, newBase);
+          let pending = 0;
+          const oldBase = res.reset ? {} : sync.base;
+          Object.keys(now).forEach(k => {
+            if (now[k] === oldBase[k]) return;
+            if (k in sent && sent[k] === now[k]) return;
+            if (merged[k] !== now[k]) { merged[k] = now[k]; pending += 1; }
+          });
+          Object.keys(oldBase).forEach(k => {
+            if (k in now) return;
+            if (k in sent && sent[k] === null) return;
+            if (k in merged) { delete merged[k]; pending += 1; }
+          });
+
+          sync.base = newBase;
+          sync.rev = res.rev;
+          saveSyncState();
+          const nowKeys = Object.keys(now), mergedKeys = Object.keys(merged);
+          if (nowKeys.length !== mergedKeys.length || mergedKeys.some(k => merged[k] !== now[k])) applyRemote(merged);
+          if (pending || allOps.length > ops.length) sync.again = true;
+          setSyncStatus('ok');
+          uploadPendingReceipts();
+        } catch (e) {
+          sync.error = String((e && e.message) || e);
+          setSyncStatus(navigator.onLine === false ? 'offline' : 'error');
+        } finally {
+          sync.inFlight = false;
+          if (ok && sync.again) { sync.again = false; scheduleSync(300); }
+        }
+      }
+
+      // Pieces of the untouched sample trip that ships with the app: never pushed into someone's shared trips.
+      function untouchedSampleKeys(local) {
+        const skip = new Set();
+        const sample = flattenTrips(JSON.parse(JSON.stringify(DEFAULT_TRIPS)));
+        DEFAULT_TRIPS.forEach(st => {
+          const prefix = ':' + encPiece(st.id);
+          const sampleKeys = Object.keys(sample).filter(k => k.indexOf(prefix + ':') > 0 || k.endsWith(prefix));
+          const localKeys = Object.keys(local).filter(k => k.indexOf(prefix + ':') > 0 || k.endsWith(prefix));
+          const strip = s => { const v = JSON.parse(s); delete v.order; return stableJson(v); };
+          const same = sampleKeys.length === localKeys.length &&
+            sampleKeys.every(k => k in local && (k.startsWith('trip:') ? strip(local[k]) === strip(sample[k]) : local[k] === sample[k]));
+          if (same) localKeys.forEach(k => skip.add(k));
+        });
+        return skip;
+      }
+
+      async function joinSpace(key) {
+        sync.key = key;
+        sync.joined = false;
+        setUrlShareKey(key);
+        saveSyncState();
+        if (sync.inFlight) return;   // the next poll joins
+        sync.inFlight = true;
+        setSyncStatus('saving');
+        try {
+          const res = await syncPost({ action: 'sync', space: key, since: 0, ops: [] });
+          if (!res || !res.ok) {
+            if (res && (res.error === 'no_space' || res.error === 'bad_space')) {
+              sync.inFlight = false;
+              leaveSpace(true);
+              showToast('공유 링크가 맞지 않아요. 링크를 보낸 사람에게 다시 받아 주세요.');
+              return;
+            }
+            throw new Error((res && res.error) || 'sync_failed');
+          }
+          const server = {}, gone = new Set();
+          (res.changes || []).forEach(c => { if (c.del) gone.add(c.k); else server[c.k] = stableJson(c.v); });
+          const local = flattenTrips(state.trips);
+          const sample = untouchedSampleKeys(local);
+          const merged = Object.assign({}, server);
+          let added = 0;
+          Object.keys(local).forEach(k => {
+            if (k in server || gone.has(k) || sample.has(k)) return;
+            merged[k] = local[k];
+            if (k.startsWith('trip:')) added += 1;
+          });
+          sync.base = server;
+          sync.rev = res.rev;
+          sync.files = new Set(res.files || []);
+          sync.joined = true;
+          sync.needsCreate = false;
+          sync.lastOk = Date.now();
+          saveSyncState();
+          applyRemote(merged);
+          setSyncStatus('ok');
+          showToast(added ? `함께 쓰는 여행에 들어왔어요. 이 기기에만 있던 여행 ${added}개도 함께 올렸어요.` : '함께 쓰는 여행에 들어왔어요.');
+          sync.inFlight = false;
+          if (Object.keys(merged).some(k => merged[k] !== server[k])) scheduleSync(200);
+          uploadPendingReceipts();
+        } catch (e) {
+          sync.error = String((e && e.message) || e);
+          sync.joined = false;
+          saveSyncState();
+          setSyncStatus(navigator.onLine === false ? 'offline' : 'error');
+        } finally {
+          sync.inFlight = false;
+        }
+      }
+
+      function randomShareKey() {
+        const b = new Uint8Array(18);
+        crypto.getRandomValues(b);
+        return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      async function startSharing() {
+        if (!SHARED_PROXY_URL) { showToast('공용 서버 주소가 없어 공유를 켤 수 없어요.'); return; }
+        sync.key = randomShareKey();
+        sync.rev = 0;
+        sync.base = {};
+        sync.files = new Set();
+        sync.joined = true;
+        sync.needsCreate = true;
+        saveSyncState();
+        setUrlShareKey(sync.key);
+        await syncNow();
+        if (sync.status === 'ok') showToast('함께 쓰기를 켰어요. 공유 링크를 보내 주세요.');
+        else showToast('서버에 아직 올리지 못했어요. 연결되면 자동으로 올려요.');
+        updateShareUi();
+      }
+
+      function leaveSpace(silent) {
+        sync.key = '';
+        sync.rev = 0;
+        sync.base = {};
+        sync.files = new Set();
+        sync.joined = false;
+        sync.needsCreate = false;
+        clearTimeout(sync.timer);
+        saveSyncState();
+        setUrlShareKey('');
+        setSyncStatus('off');
+        if (!silent) showToast('이 기기에서 함께 쓰기를 껐어요. 지금까지의 여행은 이 기기에 남아 있어요.');
+      }
+
+      function readShareKeyFromUrl() {
+        const m = /(?:^#|[#&])s=([A-Za-z0-9_-]{22,64})(?:&|$)/.exec(location.hash || '');
+        return m ? m[1] : '';
+      }
+      function setUrlShareKey(key) {
+        try { history.replaceState(null, '', location.pathname + location.search + (key ? '#s=' + key : '')); } catch (e) { /* file:// or sandbox */ }
+      }
+      function shareLink() {
+        return location.origin + location.pathname + '#s=' + sync.key;
+      }
+
+      // ---- receipt photos: upload the ones this device has, fetch the ones it lacks ----
+      async function uploadPendingReceipts() {
+        if (!sync.key || !sync.joined || sync.receiptBusy) return;
+        sync.receiptBusy = true;
+        try {
+          const want = [];
+          state.trips.forEach(t => collectTripExpenses(t).forEach(e => {
+            if (e.x.hasReceipt && !sync.files.has(encPiece(e.x.id))) want.push(e.x.id);
+          }));
+          for (const id of want.slice(0, 4)) {
+            const blob = await receiptGet(id);
+            if (!blob) continue;
+            const res = await syncPost({ action: 'receiptPut', space: sync.key, id: encPiece(id), image: await blobToBase64(blob) }, 45000);
+            if (res && res.ok) sync.files.add(encPiece(id));
+          }
+          saveSyncState();
+        } catch (e) {
+          /* try again after the next sync */
+        } finally {
+          sync.receiptBusy = false;
+        }
+      }
+
+      async function fetchSharedReceipt(id) {
+        if (!sync.key || !SHARED_PROXY_URL) return null;
+        if (sync.receiptMiss[id] && Date.now() - sync.receiptMiss[id] < 60000) return null;
+        try {
+          const res = await syncPost({ action: 'receiptGet', space: sync.key, id: encPiece(id) }, 30000);
+          if (!res || !res.ok || !res.image) { sync.receiptMiss[id] = Date.now(); return null; }
+          const bin = atob(res.image);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: 'image/jpeg' });
+          await receiptPut(id, blob);
+          return blob;
+        } catch (e) {
+          sync.receiptMiss[id] = Date.now();
+          return null;
+        }
+      }
+
+      // ---- share button + sheet ----
+      function setSyncStatus(s) {
+        sync.status = s;
+        updateShareUi();
+      }
+
+      function timeAgo(ts) {
+        if (!ts) return '';
+        const s = Math.round((Date.now() - ts) / 1000);
+        if (s < 30) return '방금';
+        if (s < 3600) return `${Math.max(1, Math.round(s / 60))}분 전`;
+        return `${Math.round(s / 3600)}시간 전`;
+      }
+
+      const SHARE_STATUS = {
+        off: { label: '함께 쓰기', dot: 'bg-slate-300', line: '' },
+        ok: { label: '함께 쓰는 중', dot: 'bg-emerald-500', line: '모두와 맞춰져 있어요' },
+        saving: { label: '맞추는 중', dot: 'bg-amber-400 animate-pulse', line: '바뀐 내용을 주고받는 중이에요' },
+        error: { label: '다시 연결 중', dot: 'bg-rose-500', line: '서버와 연결이 끊겼어요. 고친 내용은 이 기기에 있고, 연결되면 자동으로 올려요.' },
+        offline: { label: '오프라인', dot: 'bg-rose-500', line: '인터넷이 끊겼어요. 고친 내용은 이 기기에 있고, 연결되면 자동으로 올려요.' }
+      };
+
+      function updateShareUi() {
+        const st = SHARE_STATUS[sync.key ? sync.status : 'off'] || SHARE_STATUS.off;
+        const dot = document.getElementById('share-dot');
+        const label = document.getElementById('share-label');
+        if (dot) dot.className = `w-2 h-2 rounded-full shrink-0 ${st.dot}`;
+        if (label) label.textContent = st.label;
+        const btn = document.getElementById('btn-share');
+        if (btn) btn.setAttribute('aria-label', `${st.label} — 공유 설정 열기`);
+        const on = Boolean(sync.key);
+        const offBox = document.getElementById('share-off');
+        const onBox = document.getElementById('share-on');
+        if (!offBox || !onBox) return;
+        offBox.classList.toggle('hidden', on);
+        onBox.classList.toggle('hidden', !on);
+        if (on) {
+          document.getElementById('share-link').value = shareLink();
+          const when = sync.lastOk ? ` · 마지막으로 맞춘 때 ${timeAgo(sync.lastOk)}` : '';
+          document.getElementById('share-status-line').textContent = st.line + (sync.status === 'ok' ? when : '');
+          document.getElementById('share-status-dot').className = `w-2 h-2 rounded-full shrink-0 mt-1.5 ${st.dot}`;
+        }
+      }
+
+      function openShareModal() {
+        updateShareUi();
+        document.getElementById('btn-share-send').classList.toggle('hidden', !navigator.share);
+        document.getElementById('modal-share').classList.remove('hidden');
+        if (sync.key) syncNow();
+      }
+      function closeShareModal() {
+        document.getElementById('modal-share').classList.add('hidden');
+      }
+
+      async function copyShareLink() {
+        const link = shareLink();
+        try {
+          await navigator.clipboard.writeText(link);
+        } catch (e) {
+          const input = document.getElementById('share-link');
+          input.focus();
+          input.select();
+          try { document.execCommand('copy'); } catch (err) { /* user can copy by hand */ }
+        }
+        showToast('공유 링크를 복사했어요.');
+      }
+
+      function bindSyncEvents() {
+        document.getElementById('btn-share').addEventListener('click', openShareModal);
+        document.getElementById('btn-close-share').addEventListener('click', closeShareModal);
+        document.getElementById('modal-share').addEventListener('click', function (e) { if (e.target === this) closeShareModal(); });
+        document.getElementById('btn-share-start').addEventListener('click', startSharing);
+        document.getElementById('btn-share-copy').addEventListener('click', copyShareLink);
+        document.getElementById('share-link').addEventListener('focus', function () { this.select(); });
+        document.getElementById('btn-share-send').addEventListener('click', async function () {
+          try {
+            await navigator.share({ title: 'TripFlow 여행 함께 쓰기', text: '이 링크로 들어오면 여행 일정과 경비를 함께 보고 고칠 수 있어요.', url: shareLink() });
+          } catch (e) { /* closed the share sheet */ }
+        });
+        document.getElementById('btn-share-leave').addEventListener('click', function () {
+          openConfirm('이 기기에서 함께 쓰기 끄기', '이 기기는 더 이상 다른 사람과 맞추지 않아요. 지금까지의 여행은 이 기기에 그대로 남아요.', function () {
+            leaveSpace(false);
+          }, '끄기');
+        });
+        document.addEventListener('focusout', function () {
+          if (!sync.renderPending) return;
+          setTimeout(() => {
+            if (sync.renderPending && !isTyping()) { sync.renderPending = false; renderAll(); }
+          }, 250);
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (!sync.key) return;
+          if (document.visibilityState === 'visible') syncNow();
+          else if (sync.timer) syncNow();
+        });
+        window.addEventListener('online', function () { if (sync.key) syncNow(); });
+        window.addEventListener('offline', function () { if (sync.key) setSyncStatus('offline'); });
+        window.addEventListener('hashchange', function () {
+          const k = readShareKeyFromUrl();
+          if (k && k !== sync.key) adoptShareKey(k);
+        });
+      }
+
+      function adoptShareKey(k) {
+        if (!sync.key) { sync.joined = false; joinSpace(k); return; }
+        setUrlShareKey(sync.key);
+        openConfirm('다른 공유 링크예요', '지금 함께 쓰는 여행과 다른 링크예요. 이 링크의 여행으로 바꿀까요? 지금 여행은 이 기기에 남아요.', function () {
+          sync.key = k;
+          sync.rev = 0;
+          sync.base = {};
+          sync.files = new Set();
+          sync.joined = false;
+          joinSpace(k);
+        }, '바꾸기');
+      }
+
+      function initSync() {
+        state.trips.forEach(ensurePieceIds);
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(SYNC_STORAGE) || 'null'); } catch (e) { saved = null; }
+        if (saved && SYNC_KEY_RE.test(saved.key || '')) {
+          sync.key = saved.key;
+          sync.rev = Number(saved.rev) || 0;
+          sync.base = saved.base || {};
+          sync.files = new Set(saved.files || []);
+          sync.joined = saved.joined !== false;
+          sync.needsCreate = Boolean(saved.needsCreate);
+          sync.status = 'saving';
+        }
+        bindSyncEvents();
+        const fromLink = readShareKeyFromUrl();
+        if (fromLink && fromLink !== sync.key) adoptShareKey(fromLink);
+        else if (sync.key) { setUrlShareKey(sync.key); syncNow(); }
+        clearInterval(sync.pollTimer);
+        sync.pollTimer = setInterval(() => {
+          if (sync.key && document.visibilityState === 'visible') syncNow();
+          else updateShareUi();
+        }, SYNC_POLL_MS);
+        updateShareUi();
+      }
+      // ==================== END SHARED SYNC ====================
 
       // ==================== EVENT LISTENERS ====================
       function bindEvents() {
@@ -5181,11 +5898,19 @@
           e.preventDefault();
           submitExpenseForm();
         });
-        document.getElementById('input-receipt-file').addEventListener('change', function (e) {
-          const file = e.target.files && e.target.files[0];
-          handleReceiptFile(file);
-          e.target.value = '';
+        ['input-receipt-file', 'input-receipt-camera'].forEach(id => {
+          document.getElementById(id).addEventListener('change', function (e) {
+            const file = e.target.files && e.target.files[0];
+            handleReceiptFile(file);
+            e.target.value = '';
+          });
         });
+        // On a computer the browser has no camera for files: show one "choose a photo" button instead of two.
+        if (!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+          document.getElementById('receipt-camera-pick').classList.add('hidden');
+          document.getElementById('receipt-album-pick').classList.add('col-span-2');
+          document.querySelector('#receipt-album-pick span').textContent = '영수증 사진 고르기';
+        }
         document.getElementById('btn-receipt-remove').addEventListener('click', function () {
           receiptSeq += 1;
           pendingReceipt = null;
@@ -5778,7 +6503,10 @@
         try { localStorage.removeItem('tripflow_google_usage_v1'); } catch (e) { /* old per-browser counter, no longer used */ }
         cleanupOldBrowserKeys(false);
         updateApiStatusBadges();
+        document.getElementById('expense-empty-mascot').innerHTML = mascotSvg('w-16 h-16');
+        document.getElementById('share-mascot').innerHTML = mascotSvg('w-14 h-14');
         renderAll();
+        initSync();
       });
     })();
   </script>
